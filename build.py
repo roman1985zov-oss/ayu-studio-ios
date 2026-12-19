@@ -40,6 +40,14 @@ def download(path):
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
 
+def register_legacy_files(filename, names):
+    path=root/"submodules/Postbox"/filename
+    lines=path.read_text().splitlines()
+    header=[line for line in lines if not line.strip() or line.startswith("#")]
+    existing=set(lines)-set(header)
+    assert all((root/name).is_file() for name in names)
+    path.write_text("\n".join(header+sorted(existing.union(names)))+"\n")
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     assert mode in ("panel", "simulator", "device", "verify")
@@ -74,6 +82,9 @@ if __name__ == "__main__":
         if mode == "panel":
             sys.exit(0)
         run("git","submodule","update","--init","--recursive","--jobs","4")
+        # Jerkgram's legacy UI components use these existing Postbox imports. Keep all other checks.
+        register_legacy_files("AllowedImporters.txt", ['submodules/SettingsUI/Sources/GhostBase/GhostBaseSettingsController.swift', 'submodules/SettingsUI/Sources/Jerkgram/JerkgramArchiveFlowController.swift', 'submodules/SettingsUI/Sources/Jerkgram/JerkgramPremiumSettingsHeaderItem.swift', 'submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift', 'submodules/TelegramUI/Components/PeerInfo/PeerInfoPanes/Sources/Panes/GhostBaseProfileReportPaneNode.swift', 'submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/GhostBaseProfileFullscreenBackground.swift', 'submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift', 'submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift', 'submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift', 'submodules/TelegramUI/Sources/ChatSearchTitleAccessoryPanelNode.swift', 'submodules/TelegramUI/Sources/JerkgramSavedTagsController.swift'])
+        register_legacy_files("AllowedPostboxAccess.txt", ['submodules/SettingsUI/Sources/GhostBase/GhostBaseSettingsController.swift', 'submodules/TelegramUI/Sources/ChatHistoryViewForLocation.swift'])
         run("df","-h",".")
         config = json.loads((root/"build-system/template_minimal_development_configuration.json").read_text())
         config.update(api_id="1",api_hash="0"*32,team_id="AAAAAAAAAA",bundle_id="org.ayudemo.Telegram")
