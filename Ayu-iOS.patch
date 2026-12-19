@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/submodules/ChatListUI/Sources/AyuPanel.swift
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,546 @@
 +import SwiftUI
 +import UIKit
 +
@@ -143,6 +143,18 @@
 +        if id >= 4 && id < ayuFaces.count { return .custom(["AvenirNext-Regular","Georgia","Verdana","TrebuchetMS"][id-4],size:pt) }
 +        return .system(size:pt,design:[Font.Design.default,.rounded,.serif,.monospaced][min(3,max(0,id))])
 +    }
++    func preset(_ i:Int) {
++        let sets = [
++            ["1C2643","2B3C67","5F4ECC","BCAEFF","8BEBFF","0D1426"],
++            ["102B2C","1C4646","136259","70E1BA","91FCDA","091B1C"],
++            ["342235","563451","9B375F","FFACCA","FFD9B4","221324"],
++            ["19212C","334157","415775","B7D4FF","BBE9FF","0E151E"]
++        ]
++        let c=sets[i]
++        let values = ["inFill":c[1],"inLine":c[1],"outFill":c[2],"outLine":c[2],"row":c[0],"pin":c[1],"title":"FFFFFF","sub":"D0D7EB","date":"C6D0E5","divider":c[1],"author":c[3],"outText":"FFFFFF","inText":"FFFFFF","outTime":"E5EBFF","inTime":"CDD7EB","inLink":c[4],"outLink":c[4],"checks":c[4],"nav":c[0],"navTitle":"FFFFFF","navSub":"CCD4E8","navButton":c[3],"panel":c[0],"field":c[1],"input":"FFFFFF","hint":"C5D2E1","send":c[2],"plane":"FFFFFF","tool":c[3],"accent":c[3],"canvas":c[5],"bar":c[0],"tab":"A6B4CA","tabOn":c[3],"label":"B0C1DA","labelOn":c[3],"count":c[2],"countText":"FFFFFF","ice":c[4]]
++        for (k,v) in values { defaults.set(v,forKey:"ayu."+k) }
++        version += 1
++    }
 +    func reset() {
 +        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview","ayu.curtain","ayu.switcher","ayu.dots","ayu.noName","ayu.noCaption","ayu.confirmSticker","ayu.confirmGif","ayu.shot","ayu.translate"].contains(k) { defaults.removeObject(forKey:k) }
 +        version += 1
@@ -218,7 +230,7 @@
 +    }
 +    private var controls: some View {
 +        HStack {
-+            Image(systemName:"paperclip").foregroundColor(p.color("tool"))
++            if !p.value("hideClip",false) { Image(systemName:"paperclip").foregroundColor(p.color("tool")) }
 +            HStack {
 +                Text(play ? "Привет!" : "Сообщение").foregroundColor(p.color(play ? "input":"hint"))
 +                Spacer()
@@ -309,7 +321,17 @@
 +                    }
 +                    Text("Оформление").font(.largeTitle.bold())
 +                    AyuSample(p:p,page:"home")
-+                    Text("Изменения сохраняются сразу. Закрой приложение через переключатель приложений и открой снова, чтобы обновить всю тему.").font(.footnote).foregroundColor(.secondary)
++                    HStack(spacing:6) {
++                        ForEach(0..<4,id:\.self) { i in
++                            Button { p.preset(i) } label: {
++                                VStack(spacing:7) {
++                                    RoundedRectangle(cornerRadius:10).fill(LinearGradient(colors:[Color(ayuInk(["4236B2","12665D","B83065","38465F"][i])),Color(ayuInk(["A999FF","6DD7A6","FFA584","ADD5F3"][i]))],startPoint:.bottomLeading,endPoint:.topTrailing)).frame(height:34)
++                                    Text(["Ирис","Мята","Пион","Иней"][i]).font(.caption.bold()).foregroundColor(.white)
++                                }
++                            }
++                        }
++                    }
++                    Text("Выбор палитры меняет цвета сразу. Закрой приложение через переключатель приложений и открой снова, чтобы обновить всю тему.").font(.footnote).foregroundColor(.secondary)
 +                    ForEach(ayuPages) { page in
 +                        NavigationLink(destination:AyuDetail(p:p,page:page)) {
 +                            HStack(spacing:12) {
@@ -397,12 +419,16 @@
 +        case "sendOptions":
 +            toggle("confirmSticker","Спрашивать перед стикером")
 +            toggle("confirmGif","Спрашивать перед GIF")
++            toggle("voicePreview","Прослушать голосовое до отправки")
++            toggle("videoPreview","Просмотреть кружок до отправки")
 +            toggle("noName","Скрывать имя при пересылке")
 +            toggle("noCaption","Убирать подпись и имя")
 +        case "privacy":
 +            toggle("curtain","Шторка при трансляции")
 +            toggle("switcher","Шторка при сворачивании")
 +            toggle("dots","Точка вместо числа непрочитанных")
++        case "input":
++            toggle("hideClip","Скрыть кнопку вложений")
 +        case "filter":
 +            toggle("filter","Фильтр входящих",true)
 +            toggle("zalgo","Скрывать текст Zalgo")
@@ -417,9 +443,10 @@
 +        case "snow": return ["snow","density","speed","flake","ice"]
 +        case "shape": return ["style","radius","tail","single","flat"]
 +        case "chat": return ["seconds","hideShare","preview","motion","emoji","scale"]
++        case "input": return page.inks + ["hideClip"]
 +        case "filter": return []
 +        case "tools": return ["shot","cardDate","translate","card","cardText"]
-+        case "sendOptions": return ["confirmSticker","confirmGif","noName","noCaption"]
++        case "sendOptions": return ["voicePreview","videoPreview","confirmSticker","confirmGif","noName","noCaption"]
 +        case "privacy": return ["curtain","switcher","dots"]
 +        default: return page.inks
 +        }
@@ -1046,3 +1073,23 @@
 +                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false))
                      })
                      |> deliverOnMainQueue).startStandalone(completed: {
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
+@@ -271,4 +271,8 @@
+         }
+         
++        if case .send(false) = action, (self.audioRecorderValue != nil && UserDefaults.standard.bool(forKey: "ayu.voicePreview")) || (self.videoRecorderValue != nil && UserDefaults.standard.bool(forKey: "ayu.videoPreview")) {
++            self.dismissMediaRecorder(.preview)
++            return
++        }
+         var updatedAction = action
+         var isScheduledMessages = false
+--- a/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
+@@ -2141,5 +2141,5 @@
+         }
+         
+-        var displayMediaButton = true
++        var displayMediaButton = !UserDefaults.standard.bool(forKey: "ayu.hideClip")
+         if case let .customChatContents(customChatContents) = interfaceState.subject {
+             switch customChatContents.kind {
