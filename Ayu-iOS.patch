@@ -1015,7 +1015,7 @@
 +import ChatListUI
  import Foundation
  import UIKit
-@@ -332,4 +333,31 @@
+@@ -332,4 +333,45 @@
                  
                  let isSecret = self.presentationInterfaceState.copyProtectionEnabled || self.presentationInterfaceState.myCopyProtectionEnabled || self.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat
 +                if !isSecret, updatedMessages.count == 1, !topMessage.text.isEmpty,
@@ -1044,6 +1044,20 @@
 +                        }
 +                    })))
 +                    actions.content = .list(ayuItems)
++                }
++                if #available(iOS 15.0, *), case var .list(ayuMenu) = actions.content {
++                    ayuMenu.append(.action(ContextMenuActionItem(text: "Оформление Ayu", icon: { theme in
++                        return generateTintedImage(image: UIImage(systemName: "paintpalette"), color: theme.actionSheet.primaryTextColor)
++                    }, action: { [weak self] _, finish in
++                        finish(.dismissWithoutContent)
++                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
++                            guard let root = self?.view.window?.rootViewController else { return }
++                            var presenter = root
++                            while let next = presenter.presentedViewController { presenter = next }
++                            presenter.present(makeAyuPanel(), animated: true, completion: nil)
++                        }
++                    })))
++                    actions.content = .list(ayuMenu)
 +                }
                  let controller = makeContextController(presentationData: self.presentationData, source: source, items: .single(actions), recognizer: recognizer, gesture: gesture, disableScreenshots: isSecret, hideReactionPanelTail: hideReactionPanelTail)
                  controller.dismissed = { [weak self] in
@@ -1093,3 +1107,57 @@
 +        var displayMediaButton = !UserDefaults.standard.bool(forKey: "ayu.hideClip")
          if case let .customChatContents(customChatContents) = interfaceState.subject {
              switch customChatContents.kind {
+--- a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift
++++ b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift
+@@ -387,6 +387,51 @@
+     }
+ 
++    private var ayuCover: AyuCurtain?
++    private var ayuLauncher: UIButton?
++    private func installAyuButton() {
++        if let existing = self.ayuLauncher, existing.superview === self.view {
++            self.view.bringSubviewToFront(existing)
++            return
++        }
++        let button = UIButton(type: .custom)
++        button.setTitle("вњ¦  Ayu", for: .normal)
++        button.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .bold)
++        button.setTitleColor(.white, for: .normal)
++        button.backgroundColor = UIColor(red: 0.34, green: 0.26, blue: 0.87, alpha: 0.98)
++        button.layer.cornerRadius = 22
++        button.layer.shadowColor = UIColor.black.cgColor
++        button.layer.shadowOffset = CGSize(width: 0, height: 3)
++        button.layer.shadowOpacity = 0.24
++        button.layer.shadowRadius = 7
++        button.accessibilityLabel = "РћС„РѕСЂРјР»РµРЅРёРµ Ayu"
++        button.addTarget(self, action: #selector(openAyuPanel), for: .touchUpInside)
++        button.translatesAutoresizingMaskIntoConstraints = false
++        self.view.addSubview(button)
++        NSLayoutConstraint.activate([
++            button.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -15),
++            button.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor, constant: -106),
++            button.widthAnchor.constraint(equalToConstant: 84),
++            button.heightAnchor.constraint(equalToConstant: 44)
++        ])
++        self.ayuLauncher = button
++    }
++
++    @objc private func openAyuPanel() {
++        if #available(iOS 15.0, *), let root = self.view.window?.rootViewController {
++            var presenter = root
++            while let next = presenter.presentedViewController { presenter = next }
++            presenter.present(makeAyuPanel(), animated: true, completion: nil)
++        }
++    }
++
+     override public func viewDidAppear(_ animated: Bool) {
+         super.viewDidAppear(animated)
++        if !self.previewing && !self.isSideList {
++            self.installAyuButton()
++            self.ayuCover?.removeFromSuperview()
++            let cover = AyuCurtain(frame: self.view.bounds)
++            self.view.addSubview(cover)
++            self.ayuCover = cover
++        }
+         // The server's top icons follow the forum's topics (cached there for up to five minutes): fetched again on
+         // every open of the side list (CLC:2246-2248).

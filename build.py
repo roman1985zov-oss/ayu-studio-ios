@@ -21,7 +21,8 @@ HASHES = {
     "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift": "17c1dd21b7e5c814c03e75dbbbc2d896e8b8a93d8861396be913afe00ad7cd6d",
     "submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift": "cda04dbc81dc27d07e1d1702296861ad682cb721255f3eb4e5ace5f46b474e9a",
     "submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift": "43f517fe58d49ceffc3d876fb882490c74ef62e35b9fe5214396e26a84ef13b3",
-    "submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift": "0b65cfad66e7d670ccb46c7f00caa908435296b55871d6f4f854b43dfe0397be"
+    "submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift": "0b65cfad66e7d670ccb46c7f00caa908435296b55871d6f4f854b43dfe0397be",
+    "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift": "b87aedab6e704ca58d68aff021eae49fb10391e781ca7c76effd8a8e9f964b5e"
 }
 
 def run(*args):
