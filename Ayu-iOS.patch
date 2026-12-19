@@ -315,7 +315,7 @@
 +            ScrollView {
 +                VStack(alignment:.leading,spacing:16) {
 +                    HStack {
-+                        Text("AYU   /   STUDIO").tracking(2).font(.caption.bold()).foregroundColor(p.color("accent"))
++                        Text("AYU   ×   JERKGRAM").tracking(2).font(.caption.bold()).foregroundColor(p.color("accent"))
 +                        Spacer()
 +                        Button("Готово") { dismiss() }.font(.headline)
 +                    }
@@ -549,9 +549,9 @@
 +}
 --- a/submodules/ChatListUI/Sources/ChatListController.swift
 +++ b/submodules/ChatListUI/Sources/ChatListController.swift
-@@ -2258,7 +2258,61 @@
+@@ -2264,7 +2264,61 @@
      }
-     
+ 
 +    private var ayuGesture: UITapGestureRecognizer?
 +    private var ayuCover: AyuCurtain?
 +    private var ayuLauncher: UIButton?
@@ -662,7 +662,7 @@
          self.animatedEmojiScale = animatedEmojiScale
 --- a/submodules/ChatListUI/Sources/Node/ChatListItemStrings.swift
 +++ b/submodules/ChatListUI/Sources/Node/ChatListItemStrings.swift
-@@ -82,4 +82,7 @@
+@@ -97,4 +97,7 @@
      
      let message = messages.last
 +    if message != nil && UserDefaults.standard.bool(forKey: "ayu.preview") {
@@ -672,8 +672,8 @@
      if let restrictionReason = message?._asMessage().restrictionReason(platform: "ios", contentSettings: contentSettings) {
 --- a/submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift
 +++ b/submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift
-@@ -170,5 +170,27 @@
-     
+@@ -178,5 +178,27 @@
+ 
      var count = 0
 +    let ayuDefaults = UserDefaults.standard
 +    let ayuEnabled = ayuDefaults.object(forKey: "ayu.filter") as? Bool ?? true
@@ -702,7 +702,7 @@
          var isRead = entry.isRead
 --- a/submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
 +++ b/submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
-@@ -2201,4 +2201,8 @@
+@@ -2213,4 +2213,8 @@
          }
          
 +        if UserDefaults.standard.bool(forKey: "ayu.hideShare") {
@@ -713,19 +713,16 @@
              needsShareButton = false
 --- a/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
 +++ b/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
-@@ -165,4 +165,9 @@
-     
-     var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)
-+    if case .regular = format, timestamp > 0, timestamp != scheduleWhenOnlineTimestamp,
-+       UserDefaults.standard.bool(forKey: "ayu.seconds"),
-+       let i = dateText.lastIndex(where: { $0.isNumber }) {
-+        dateText.insert(contentsOf: String(format: ":%02d", timestamp % 60), at: dateText.index(after: i))
-+    }
+@@ -173,5 +173,5 @@
+         timestamp: timestamp,
+         dateTimeFormat: dateTimeFormat,
+-        withSeconds: ghostBaseMessageSeconds
++        withSeconds: ghostBaseMessageSeconds || UserDefaults.standard.bool(forKey: "ayu.seconds")
+     )
      if timestamp == scheduleWhenOnlineTimestamp {
-         dateText = "         "
 --- a/submodules/BuildConfig/Sources/BuildConfig.m
 +++ b/submodules/BuildConfig/Sources/BuildConfig.m
-@@ -134,4 +134,12 @@
+@@ -135,4 +135,12 @@
          _apiId = APP_CONFIG_API_ID;
          _apiHash = @(APP_CONFIG_API_HASH);
 +        NSDictionary *ayuInfo = [NSBundle mainBundle].infoDictionary;
@@ -756,7 +753,7 @@
                                          actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Login_PhoneNumberHelp, action: { [weak controller] in
 --- a/submodules/TelegramUI/Sources/ChatController.swift
 +++ b/submodules/TelegramUI/Sources/ChatController.swift
-@@ -2588,4 +2588,10 @@
+@@ -2605,4 +2605,10 @@
              }
          }, sendSticker: { [weak self] fileReference, silentPosting, schedule, query, clearInput, sourceView, sourceRect, sourceLayer, bubbleUpEmojiOrStickersets in
 +            if let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmSticker") {
@@ -767,7 +764,7 @@
 +            }
              guard let strongSelf = self else {
                  return false
-@@ -2866,4 +2872,10 @@
+@@ -2883,4 +2889,10 @@
              }
          }, sendGif: { [weak self] fileReference, sourceView, sourceRect, silentPosting, schedule in
 +            if let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmGif") {
@@ -778,7 +775,7 @@
 +            }
              if let strongSelf = self {
                  if let _ = strongSelf.presentationInterfaceState.slowmodeState, strongSelf.presentationInterfaceState.subject != .scheduledMessages {
-@@ -7760,6 +7772,39 @@
+@@ -7787,6 +7799,39 @@
      }
  
 +    private var ayuCover: AyuCurtain?
@@ -817,8 +814,8 @@
 +        self.view.addSubview(cover)
 +        self.ayuCover = cover
          self.forwardSideListAppearance(.didAppear, animated: animated)
-         self.prewarmSideListPanel()
-@@ -8213,4 +8258,6 @@
+         keyboardFrameLog("chat.appear responder=\(getFirstResponderAndAccessoryHeight(self.view).0.map { String(describing: type(of: $0)) } ?? "none")")
+@@ -8242,4 +8287,6 @@
      override public func viewDidDisappear(_ animated: Bool) {
          super.viewDidDisappear(animated)
 +        self.ayuSnowView?.removeFromSuperview()
@@ -974,7 +971,7 @@
 +        self.actionControlForegroundColor = ayuTint("plane") ?? actionControlForegroundColor
          self.primaryTextColor = primaryTextColor
          self.secondaryTextColor = secondaryTextColor
-@@ -1676,2 +1676,34 @@
+@@ -1710,2 +1710,34 @@
      }
  }
 +
@@ -1063,7 +1060,7 @@
                  controller.dismissed = { [weak self] in
 --- a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 +++ b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
-@@ -1491,4 +1491,7 @@
+@@ -1590,4 +1590,7 @@
                  
                  var (canTranslate, _) = canTranslateText(context: context, text: translationText, showTranslate: translationSettings.showTranslate, showTranslateIfTopical: showTranslateIfTopical, ignoredLanguages: translationSettings.ignoredLanguages)
 +                if UserDefaults.standard.bool(forKey: "ayu.translate") && !translationText.isEmpty && !isCopyProtected {
@@ -1073,23 +1070,23 @@
                      canTranslate = false
 --- a/submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift
 +++ b/submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift
-@@ -379,5 +379,5 @@
+@@ -407,5 +407,5 @@
                  
                  if case .peer(peerId) = strongSelf.chatLocation, strongSelf.parentController == nil, !isPinnedMessages {
--                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages, hideCaptions: false, unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
-+                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
+-                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || (options?.hideNames ?? false) , hideCaptions: options?.hideCaptions ?? false, unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
++                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || (options?.hideNames ?? false) || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: (options?.hideCaptions ?? false) || UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
                      strongSelf.updateItemNodesSearchTextHighlightStates()
                      strongSelf.searchResultsController = nil
-@@ -472,5 +472,5 @@
+@@ -534,5 +534,5 @@
  
                      let _ = (ChatInterfaceState.update(engine: strongSelf.context.engine, peerId: peerId, threadId: threadId, { currentState in
--                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages, hideCaptions: false, unhideNamesOnCaptionChange: false))
-+                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false))
+-                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || (options?.hideNames ?? false) , hideCaptions: false, unhideNamesOnCaptionChange: false))
++                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || (options?.hideNames ?? false) || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: (options?.hideCaptions ?? false) || UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false))
                      })
                      |> deliverOnMainQueue).startStandalone(completed: {
 --- a/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
 +++ b/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
-@@ -271,4 +271,8 @@
+@@ -273,4 +273,8 @@
          }
          
 +        if case .send(false) = action, (self.audioRecorderValue != nil && UserDefaults.standard.bool(forKey: "ayu.voicePreview")) || (self.videoRecorderValue != nil && UserDefaults.standard.bool(forKey: "ayu.videoPreview")) {
@@ -1100,7 +1097,7 @@
          var isScheduledMessages = false
 --- a/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
 +++ b/submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
-@@ -2141,5 +2141,5 @@
+@@ -2225,5 +2225,5 @@
          }
          
 -        var displayMediaButton = true
@@ -1161,3 +1158,20 @@
 +        }
          // The server's top icons follow the forum's topics (cached there for up to five minutes): fetched again on
          // every open of the side list (CLC:2246-2248).
+--- a/submodules/TelegramUI/Sources/JerkgramAnalyticsV3Bridge.swift
++++ b/submodules/TelegramUI/Sources/JerkgramAnalyticsV3Bridge.swift
+@@ -24,5 +24,5 @@
+     private static var enabled: Bool {
+         let defaults = UserDefaults.standard
+-        return defaults.object(forKey: Self.enabledKey) == nil ? true : defaults.bool(forKey: Self.enabledKey)
++        return defaults.object(forKey: Self.enabledKey) == nil ? false : defaults.bool(forKey: Self.enabledKey)
+     }
+ 
+@@ -56,4 +56,7 @@
+         if !self.initialized {
+             self.initialized = true
++            if UserDefaults.standard.object(forKey: Self.enabledKey) == nil {
++                UserDefaults.standard.set(false, forKey: Self.enabledKey)
++            }
+             JerkgramAnalyticsV3.shared.initialize(enabled: Self.enabled, evidence: self.installationEvidence)
+             self.preferenceWillDisableObserver = NotificationCenter.default.addObserver(
