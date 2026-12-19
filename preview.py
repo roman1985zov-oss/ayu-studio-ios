@@ -8,14 +8,16 @@ def run(*args):
 sim=["xcrun","simctl"]
 devices=json.loads(output(*sim,"list","devices","available","-j"))["devices"]
 phones=[d for k in sorted(devices,reverse=True) if ".iOS-" in k for d in devices[k] if d["name"].startswith("iPhone")]
-phone=next((d for d in phones if "Pro" not in d["name"] and "Max" not in d["name"]),phones[0])
+phone=next((d for d in phones if d["name"] in ("iPhone 17 Pro","iPhone 16 Pro","iPhone 17","iPhone 16")),phones[0])
 uid=phone["udid"]
 print("Test device",phone["name"],flush=True)
+print(phone["name"],flush=True)
 run(*sim,"bootstatus",uid,"-b")
 bundle="org.example.AyuStudioPreview"
 app=Path('Sample.app')
 app.mkdir(exist_ok=True)
 info=dict(CFBundleExecutable="Sample",CFBundleIdentifier=bundle,CFBundleName="Sample",CFBundlePackageType="APPL",CFBundleShortVersionString="1.0",CFBundleVersion="1",LSRequiresIPhoneOS=True,MinimumOSVersion="15.0",UIDeviceFamily=[1],UILaunchScreen={},UISupportedInterfaceOrientations=["UIInterfaceOrientationPortrait"])
+info["UIApplicationSceneManifest"]={"UIApplicationSupportsMultipleScenes":False,"UISceneConfigurations":{"UIWindowSceneSessionRoleApplication":[{"UISceneConfigurationName":"Preview","UISceneDelegateClassName":"Sample.SampleScene"}]}}
 (app/"Info.plist").write_bytes(plistlib.dumps(info))
 s=Path("Ayu-iOS.patch").read_text().split('--- a/',1)[0].splitlines()
 src='\n'.join(line[1:] for line in s[3:] if line.startswith('+'))
@@ -23,9 +25,12 @@ assert 'struct AyuStudio' in src
 Path('Sample.swift').write_text(src+'''
 @main
 final class PreviewDelegate: UIResponder, UIApplicationDelegate {
+}
+final class SampleScene:UIResponder,UIWindowSceneDelegate {
     var window:UIWindow?
-    func application(_ application:UIApplication,didFinishLaunchingWithOptions launchOptions:[UIApplication.LaunchOptionsKey:Any]?) -> Bool {
-        let win=UIWindow(frame:UIScreen.main.bounds)
+    func scene(_ scene:UIScene,willConnectTo session:UISceneSession,options connectionOptions:UIScene.ConnectionOptions) {
+        guard let ws=scene as? UIWindowScene else { return }
+        let win=UIWindow(windowScene:ws)
         window=win
         let defaults=UserDefaults.standard
         defaults.set(true,forKey:"ayu.snow")
@@ -38,12 +43,11 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate {
             win.rootViewController=makeAyuPanel()
         }
         win.makeKeyAndVisible()
-        return true
     }
 }
 ''')
 sdk=output("xcrun","--sdk","iphonesimulator","--show-sdk-path")
-run('xcrun','swiftc','-parse-as-library','-swift-version','5','-sdk',sdk,'-target','arm64-apple-ios15.0-simulator','Sample.swift','-o','Sample.app/Sample')
+run('xcrun','--sdk','iphonesimulator','swiftc','-module-name','Sample','-parse-as-library','-swift-version','5','-sdk',sdk,'-target','arm64-apple-ios15.0-simulator','Sample.swift','-o','Sample.app/Sample')
 run('codesign','--force','--sign','-',str(app))
 run(*sim,'install',uid,str(app))
 import os
@@ -51,7 +55,7 @@ Path('samples').mkdir(exist_ok=True)
 for page in ['home','snow','in','font','list','input','nav','sendOptions']:
     os.environ['SIMCTL_CHILD_SAMPLE_PAGE']=page
     run(*sim,'launch','--terminate-running-process',uid,bundle)
-    time.sleep(5)
+    time.sleep(12 if page=='home' else 5)
     run(*sim,'io',uid,'screenshot','samples/'+page+'.png')
     if page=='snow':
         time.sleep(1)
