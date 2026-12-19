@@ -16,7 +16,10 @@ HASHES = {
     "submodules/AuthorizationUI/Sources/AuthorizationSequenceController.swift": "49b96588b1340f22db254ac490e3a87cb92bb4a85e875f50ecc206291378e096",
     "submodules/TelegramUI/Sources/ChatController.swift": "bee4d7e1a9c439c32c213df31501932a22aa396e611b563adfd315ea30fb06a4",
     "submodules/ChatListUI/Sources/Node/ChatListItem.swift": "e68730dbd57a7ea6d5b27934b28bb4d94721b5d6e1849d3a8ea9f15364073351",
-    "submodules/TelegramPresentationData/Sources/PresentationTheme.swift": "cc065b9d80288da487477a4af2a857ff98843cba983236582c3c61f14b423ea8"
+    "submodules/TelegramPresentationData/Sources/PresentationTheme.swift": "cc065b9d80288da487477a4af2a857ff98843cba983236582c3c61f14b423ea8",
+    "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift": "9e6dd4b7ef4bade37817ab92246984d8b257c08fe89febdc8de8b4fb76fa68dc",
+    "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift": "17c1dd21b7e5c814c03e75dbbbc2d896e8b8a93d8861396be913afe00ad7cd6d",
+    "submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift": "cda04dbc81dc27d07e1d1702296861ad682cb721255f3eb4e5ace5f46b474e9a"
 }
 
 def run(*args):

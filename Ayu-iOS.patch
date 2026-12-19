@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/submodules/ChatListUI/Sources/AyuPanel.swift
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,519 @@
 +import SwiftUI
 +import UIKit
 +
@@ -100,10 +100,13 @@
 +    AyuPage("tabs","Нижняя панель","square.grid.2x2","Раздели обычные и выбранные значки и подписи. Некоторые версии iOS рисуют вкладки системными цветами.",["bar","tab","tabOn","label","labelOn","badge"]),
 +    AyuPage("chat","Детали чата","message","Проверь, как меняются время, эмодзи, превью и кнопка пересылки. Скрытие превью не распространяется на уведомления."),
 +    AyuPage("filter","Фильтр сообщений","line.3.horizontal.decrease.circle","Совпадения скрываются только в ленте входящих. Фразы разделяй запятыми. Исключения важнее фильтра. Пример использует вымышленное сообщение."),
++    AyuPage("tools","Действия с сообщениями","square.and.arrow.up","Зажми обычное текстовое сообщение. Если копирование разрешено, появится «Карточка Ayu». Длинные тексты обрезаются с отметкой. Перевод открывает встроенный переводчик Telegram.",["card","cardText"]),
++    AyuPage("sendOptions","Отправка","paperplane.fill","Для стикеров и GIF из панели чата можно запросить подтверждение. При пересылке в один чат имя и подпись можно изменить перед отправкой."),
++    AyuPage("privacy","Защита экрана","eye.slash","При записи или трансляции экран списка и переписки закрывается шторкой. Обычные снимки экрана, поиск, уведомления и другие окна она не блокирует."),
 +    AyuPage("studio","Цвет редактора","paintpalette","Акцент кнопок и фон этого редактора не меняют тему Telegram.",["accent","canvas"])
 +]
 +private let ayuColors: [String:(String,String)] = [
-+"ice":("Снежинки","FFFFFF"),"checks":("Галочки","B0F7EA"),
++"card":("Фон карточки","262040"),"cardText":("Текст карточки","FAF8FF"),"ice":("Снежинки","FFFFFF"),"checks":("Галочки","B0F7EA"),
 +"row":("Фон строки","192236"),"pin":("Закреплённые","212D47"),"title":("Название","FFFFFF"),"sub":("Превью","B9C7DC"),"date":("Дата","9DAFCC"),"author":("Автор","BBAFFF"),"count":("Счётчик","6854EA"),"countText":("Цифры","FFFFFF"),"online":("Онлайн","43DDB5"),"divider":("Разделитель","324058"),"draft":("Черновик","FF8497"),
 +"panel":("Панель","161F33"),"field":("Фон поля","27314A"),"border":("Рамка","42506C"),"hint":("Подсказка","A8B4CC"),"input":("Вводимый текст","FFFFFF"),"tool":("Инструменты","A8BBE1"),"send":("Кнопка","7357ED"),"plane":("Стрелка","FFFFFF"),
 +"nav":("Фон","192236"),"navTitle":("Заголовок","FFFFFF"),"navSub":("Статус","9DB6D6"),"navButton":("Кнопки","A69AFF"),
@@ -141,7 +144,7 @@
 +        return .system(size:pt,design:[Font.Design.default,.rounded,.serif,.monospaced][min(3,max(0,id))])
 +    }
 +    func reset() {
-+        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview"].contains(k) { defaults.removeObject(forKey:k) }
++        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview","ayu.curtain","ayu.switcher","ayu.dots","ayu.noName","ayu.noCaption","ayu.confirmSticker","ayu.confirmGif","ayu.shot","ayu.translate"].contains(k) { defaults.removeObject(forKey:k) }
 +        version += 1
 +    }
 +}
@@ -209,7 +212,7 @@
 +            Spacer(minLength:0)
 +            VStack {
 +                Text("18:42").font(p.font("clock",12)).foregroundColor(p.color("date"))
-+                Text("3").font(.caption.bold()).frame(width:20,height:20).foregroundColor(p.color("countText")).background(p.color("count"),in:Circle()).scaleEffect(play ? 1:0.8)
++                Text(p.value("dots",false) ? "•" : "3").font(.caption.bold()).frame(width:20,height:20).foregroundColor(p.color("countText")).background(p.color("count"),in:Circle()).scaleEffect(play ? 1:0.8)
 +            }
 +        }.padding(10).background(p.color(pinned ? "pin":"row"))
 +    }
@@ -237,6 +240,21 @@
 +    }
 +    var body: some View {
 +        VStack(spacing:8) {
++            if page == "tools" {
++                VStack(alignment:.leading, spacing:10) {
++                    Text("“").font(.largeTitle.bold())
++                    Text("Лучшие планы начинаются с одного сообщения.").font(p.font("body",17))
++                    if p.value("cardDate",true) { Text("18:42").font(.caption) }
++                }.frame(maxWidth:.infinity,alignment:.leading).padding().foregroundColor(p.color("cardText")).background(p.color("card"),in:RoundedRectangle(cornerRadius:16)).scaleEffect(play ? 1:0.96)
++            }
++            if page == "sendOptions" {
++                HStack {
++                    Image(systemName:"paperplane.fill")
++                    Text(p.value("confirmGif",false) ? "Отправить GIF?" : "Переслать")
++                    Spacer()
++                    Image(systemName:"checkmark.circle.fill").scaleEffect(play ? 1.2:1)
++                }.padding().background(.white.opacity(0.12),in:Capsule())
++            }
 +            if page == "nav" {
 +                HStack {
 +                    Image(systemName:"chevron.left").foregroundColor(p.color("navButton"))
@@ -254,14 +272,19 @@
 +                    row(true)
 +                    if page != "font" { row(false) }
 +                }.background(p.color("divider")).cornerRadius(16)
-+            } else if page != "out" { message(false) }
-+            if !["list","tabs","in","nav","input"].contains(page) { message(true) }
++            } else if !["out","tools"].contains(page) { message(false) }
++            if !["list","tabs","in","nav","input","tools"].contains(page) { message(true) }
 +            if page == "tabs" { tabs }
 +            if page == "input" { controls }
 +            if page == "chat" { Text("❄️").font(.system(size:p.value("emoji",false) ? 17 : 28*p.value("scale",1.0))) }
 +        }.padding(14).frame(maxWidth:.infinity,minHeight:160)
 +            .background(LinearGradient(colors:[Color(ayuInk("253452")),Color(ayuInk("12192D"))],startPoint:.topLeading,endPoint:.bottomTrailing))
 +            .overlay { if p.value("snow",false) { AyuSnowSample().allowsHitTesting(false) } }
++            .overlay {
++                if page == "privacy" && play {
++                    ZStack { Color(ayuInk("16192C")); Label("Ayu  ·  Экран скрыт",systemImage:"eye.slash").font(.headline) }
++                }
++            }
 +            .clipShape(RoundedRectangle(cornerRadius:23,style:.continuous))
 +            .foregroundColor(.white)
 +            .onAppear {
@@ -367,6 +390,19 @@
 +            toggle("motion","Меньше анимации")
 +            toggle("emoji","Обычный размер эмодзи")
 +            slider("scale","Масштаб крупных эмодзи",1,0.65...1.3,0.05)
++        case "tools":
++            toggle("shot","Карточка из сообщения",true)
++            toggle("cardDate","Время на карточке",true)
++            toggle("translate","Показывать перевод для текста")
++        case "sendOptions":
++            toggle("confirmSticker","Спрашивать перед стикером")
++            toggle("confirmGif","Спрашивать перед GIF")
++            toggle("noName","Скрывать имя при пересылке")
++            toggle("noCaption","Убирать подпись и имя")
++        case "privacy":
++            toggle("curtain","Шторка при трансляции")
++            toggle("switcher","Шторка при сворачивании")
++            toggle("dots","Точка вместо числа непрочитанных")
 +        case "filter":
 +            toggle("filter","Фильтр входящих",true)
 +            toggle("zalgo","Скрывать текст Zalgo")
@@ -382,6 +418,9 @@
 +        case "shape": return ["style","radius","tail","single","flat"]
 +        case "chat": return ["seconds","hideShare","preview","motion","emoji","scale"]
 +        case "filter": return []
++        case "tools": return ["shot","cardDate","translate","card","cardText"]
++        case "sendOptions": return ["confirmSticker","confirmGif","noName","noCaption"]
++        case "privacy": return ["curtain","switcher","dots"]
 +        default: return page.inks
 +        }
 +    }
@@ -410,12 +449,84 @@
 +        }.background(p.color("canvas").overlay(Color.black.opacity(0.55)).ignoresSafeArea()).navigationTitle(page.title).navigationBarTitleDisplayMode(.inline).tint(p.color("accent"))
 +    }
 +}
++
++public final class AyuCurtain: UIView {
++    private var suspended = false
++    public override init(frame: CGRect) {
++        super.init(frame: frame)
++        backgroundColor = UIColor(red:0.06,green:0.08,blue:0.14,alpha:1)
++        autoresizingMask = [.flexibleWidth,.flexibleHeight]
++        let label = UILabel(frame:bounds)
++        label.autoresizingMask = [.flexibleWidth,.flexibleHeight]
++        label.textAlignment = .center
++        label.textColor = .white
++        label.text = "✦  Ayu   ·   Экран скрыт"
++        label.font = .systemFont(ofSize:19,weight:.semibold)
++        addSubview(label)
++        let center = NotificationCenter.default
++        center.addObserver(self,selector:#selector(away),name:UIApplication.willResignActiveNotification,object:nil)
++        center.addObserver(self,selector:#selector(back),name:UIApplication.didBecomeActiveNotification,object:nil)
++        center.addObserver(self,selector:#selector(updateCover),name:UserDefaults.didChangeNotification,object:nil)
++        if #available(iOS 17.0, *) {
++            registerForTraitChanges([UITraitSceneCaptureState.self]) { (view: AyuCurtain, _: UITraitCollection) in
++                view.updateCover()
++            }
++        } else {
++            center.addObserver(self,selector:#selector(updateCover),name:UIScreen.capturedDidChangeNotification,object:nil)
++        }
++        updateCover()
++    }
++    required init?(coder:NSCoder) { fatalError() }
++    public override func didMoveToWindow() { super.didMoveToWindow(); updateCover() }
++    @objc private func away() { suspended = true; updateCover() }
++    @objc private func back() { suspended = false; updateCover() }
++    @objc private func updateCover() {
++        if !Thread.isMainThread {
++            DispatchQueue.main.async { [weak self] in self?.updateCover() }
++            return
++        }
++        let recording: Bool
++        if #available(iOS 17.0, *) {
++            recording = traitCollection.sceneCaptureState == .active
++        } else {
++            recording = window?.screen.isCaptured ?? false
++        }
++        let prefs = UserDefaults.standard
++        isHidden = !(recording && prefs.bool(forKey:"ayu.curtain") || suspended && prefs.bool(forKey:"ayu.switcher"))
++        if !isHidden { superview?.bringSubviewToFront(self) }
++    }
++}
++
++public func ayuRenderCard(text:String, timestamp:Int32) -> UIImage {
++    let d = UserDefaults.standard
++    let color = ayuInk(d.string(forKey:"ayu.cardText") ?? "FAF8FF")
++    let bg = ayuInk(d.string(forKey:"ayu.card") ?? "262040")
++    let quote = String(text.prefix(620)) + (text.count > 620 ? "…" : "")
++    let options: NSStringDrawingOptions = [.usesLineFragmentOrigin,.usesFontLeading,.truncatesLastVisibleLine]
++    let body = NSAttributedString(string:quote,attributes:[.font:UIFont.systemFont(ofSize:22,weight:.medium),.foregroundColor:color])
++    let h = min(1100,ceil(body.boundingRect(with:CGSize(width:340,height:CGFloat.greatestFiniteMagnitude),options:options,context:nil).height)+4)
++    let showTime = d.object(forKey:"ayu.cardDate") as? Bool ?? true
++    let canvas = CGSize(width:412,height:h+(showTime ? 138 : 102))
++    let format = UIGraphicsImageRendererFormat()
++    format.scale = 2
++    return UIGraphicsImageRenderer(size:canvas,format:format).image { _ in
++        bg.setFill()
++        UIBezierPath(roundedRect:CGRect(origin:.zero,size:canvas),cornerRadius:30).fill()
++        ("“" as NSString).draw(at:CGPoint(x:34,y:12),withAttributes:[.font:UIFont.boldSystemFont(ofSize:48),.foregroundColor:color.withAlphaComponent(0.6)])
++        body.draw(with:CGRect(x:36,y:66,width:340,height:h),options:options,context:nil)
++        if showTime {
++            let stamp = DateFormatter.localizedString(from:Date(timeIntervalSince1970:Double(timestamp)),dateStyle:.medium,timeStyle:.short)
++            (stamp as NSString).draw(at:CGPoint(x:36,y:h+87),withAttributes:[.font:UIFont.systemFont(ofSize:14),.foregroundColor:color.withAlphaComponent(0.7)])
++        }
++    }
++}
 --- a/submodules/ChatListUI/Sources/ChatListController.swift
 +++ b/submodules/ChatListUI/Sources/ChatListController.swift
-@@ -2258,7 +2258,56 @@
+@@ -2258,7 +2258,61 @@
      }
      
 +    private var ayuGesture: UITapGestureRecognizer?
++    private var ayuCover: AyuCurtain?
 +    private var ayuLauncher: UIButton?
 +    private func installAyuButton() {
 +        if let existing = self.ayuLauncher, existing.superview === self.view {
@@ -423,7 +534,7 @@
 +            return
 +        }
 +        let button = UIButton(type: .custom)
-+        button.setTitle("✦  Ayu", for: .normal)
++        button.setTitle("вњ¦  Ayu", for: .normal)
 +        button.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .bold)
 +        button.setTitleColor(.white, for: .normal)
 +        button.backgroundColor = UIColor(red: 0.34, green: 0.26, blue: 0.87, alpha: 0.98)
@@ -432,7 +543,7 @@
 +        button.layer.shadowOffset = CGSize(width: 0, height: 3)
 +        button.layer.shadowOpacity = 0.24
 +        button.layer.shadowRadius = 7
-+        button.accessibilityLabel = "Оформление Ayu"
++        button.accessibilityLabel = "РћС„РѕСЂРјР»РµРЅРёРµ Ayu"
 +        button.addTarget(self, action: #selector(openAyuPanel), for: .touchUpInside)
 +        button.translatesAutoresizingMaskIntoConstraints = false
 +        self.view.addSubview(button)
@@ -457,6 +568,10 @@
          super.viewDidAppear(animated)
 +        if !self.previewing && !self.isSideList {
 +            self.installAyuButton()
++            self.ayuCover?.removeFromSuperview()
++            let cover = AyuCurtain(frame: self.view.bounds)
++            self.view.addSubview(cover)
++            self.ayuCover = cover
 +        }
          if case .chatList(.root) = self.location, !self.previewing, !self.isSideList {
 +            if #available(iOS 15.0, *), self.ayuGesture?.view == nil {
@@ -614,9 +729,47 @@
                                          actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Login_PhoneNumberHelp, action: { [weak controller] in
 --- a/submodules/TelegramUI/Sources/ChatController.swift
 +++ b/submodules/TelegramUI/Sources/ChatController.swift
-@@ -7760,6 +7760,19 @@
+@@ -2588,4 +2588,10 @@
+             }
+         }, sendSticker: { [weak self] fileReference, silentPosting, schedule, query, clearInput, sourceView, sourceRect, sourceLayer, bubbleUpEmojiOrStickersets in
++            if let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmSticker") {
++                current.ayuAsk("Отправить стикер?") { [weak self] in
++                    _ = self?.controllerInteraction?.sendSticker(fileReference, silentPosting, schedule, query, clearInput, sourceView, sourceRect, sourceLayer, bubbleUpEmojiOrStickersets)
++                }
++                return false
++            }
+             guard let strongSelf = self else {
+                 return false
+@@ -2866,4 +2872,10 @@
+             }
+         }, sendGif: { [weak self] fileReference, sourceView, sourceRect, silentPosting, schedule in
++            if let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmGif") {
++                current.ayuAsk("Отправить GIF?") { [weak self] in
++                    _ = self?.controllerInteraction?.sendGif(fileReference, sourceView, sourceRect, silentPosting, schedule)
++                }
++                return false
++            }
+             if let strongSelf = self {
+                 if let _ = strongSelf.presentationInterfaceState.slowmodeState, strongSelf.presentationInterfaceState.subject != .scheduledMessages {
+@@ -7760,6 +7772,39 @@
      }
  
++    private var ayuCover: AyuCurtain?
++    private var ayuConfirmedMedia = false
++    private func ayuAsk(_ title: String, perform: @escaping () -> Void) {
++        guard let windowRoot = self.view.window?.rootViewController else { return }
++        var presenter = windowRoot
++        while let next = presenter.presentedViewController { presenter = next }
++        let sheet = UIAlertController(title: title, message: nil, preferredStyle: .alert)
++        sheet.addAction(UIAlertAction(title: "Отмена", style: .cancel))
++        sheet.addAction(UIAlertAction(title: "Отправить", style: .default) { [weak self] _ in
++            guard let self, self.view.window != nil else { return }
++            self.ayuConfirmedMedia = true
++            defer { self.ayuConfirmedMedia = false }
++            perform()
++        })
++        presenter.present(sheet, animated: true, completion: nil)
++    }
 +    private var ayuSnowView: AyuSnowLayerView?
 +    private func updateAyuSnow() {
 +        self.ayuSnowView?.removeFromSuperview()
@@ -632,9 +785,13 @@
      override public func viewDidAppear(_ animated: Bool) {
          super.viewDidAppear(animated)
 +        self.updateAyuSnow()
++        self.ayuCover?.removeFromSuperview()
++        let cover = AyuCurtain(frame: self.view.bounds)
++        self.view.addSubview(cover)
++        self.ayuCover = cover
          self.forwardSideListAppearance(.didAppear, animated: animated)
          self.prewarmSideListPanel()
-@@ -8213,4 +8226,6 @@
+@@ -8213,4 +8258,6 @@
      override public func viewDidDisappear(_ animated: Bool) {
          super.viewDidDisappear(animated)
 +        self.ayuSnowView?.removeFromSuperview()
@@ -656,6 +813,15 @@
 +            let dateFont = ayuTypeface(Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 14.0 / 17.0)), role: "clock")
              let badgeFont = Font.with(size: floor(item.presentationData.fontSize.itemListBaseFontSize * 12.0 / 17.0), design: .regular, weight: .semibold, traits: [.monospacedNumbers])
              let avatarBadgeFont = Font.with(size: floor(item.presentationData.fontSize.itemListBaseFontSize * 16.0 / 17.0), design: .regular, weight: .regular, traits: [.monospacedNumbers])
+@@ -3811,5 +3811,7 @@
+                 }
+                 let unreadCountText = compactNumericCountString(Int(unreadCount.count), decimalSeparator: item.presentationData.dateTimeFormat.decimalSeparator)
+-                if unreadCount.count > 0 {
++                if UserDefaults.standard.bool(forKey: "ayu.dots") && unreadCount.count > 0 {
++                    badgeContent = .blank
++                } else if unreadCount.count > 0 {
+                     badgeContent = .text(NSAttributedString(string: unreadCountText, font: badgeFont, textColor: badgeTextColor))
+                 } else if isPeerGroup {
 --- a/submodules/TelegramPresentationData/Sources/PresentationTheme.swift
 +++ b/submodules/TelegramPresentationData/Sources/PresentationTheme.swift
 @@ -75,11 +75,11 @@
@@ -816,3 +982,67 @@
 +    let traits = base.fontDescriptor.symbolicTraits.intersection([.traitBold, .traitItalic])
 +    return UIFont(descriptor: descriptor.withSymbolicTraits(traits) ?? descriptor, size: size)
 +}
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift
+@@ -1,2 +1,3 @@
++import ChatListUI
+ import Foundation
+ import UIKit
+@@ -332,4 +333,31 @@
+                 
+                 let isSecret = self.presentationInterfaceState.copyProtectionEnabled || self.presentationInterfaceState.myCopyProtectionEnabled || self.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat
++                if !isSecret, updatedMessages.count == 1, !topMessage.text.isEmpty,
++                   topMessage.media.isEmpty, topMessage.minAutoremoveOrClearTimeout == nil,
++                   !topMessage.flags.contains(.CopyProtected), message.adAttribute == nil,
++                   !Namespaces.Message.allEphemeral.contains(topMessage.id.namespace),
++                   UserDefaults.standard.object(forKey: "ayu.shot") as? Bool ?? true,
++                   case var .list(ayuItems) = actions.content,
++                   ayuItems.contains(where: { item in
++                       if case let .action(action) = item { return action.text == self.presentationData.strings.Conversation_ContextMenuCopy }
++                       return false
++                   }) {
++                    ayuItems.append(.action(ContextMenuActionItem(text: "Карточка Ayu", icon: { theme in
++                        return generateTintedImage(image: UIImage(systemName: "photo"), color: theme.actionSheet.primaryTextColor)
++                    }, action: { [weak self] _, finish in
++                        finish(.dismissWithoutContent)
++                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
++                            guard let self, let root = self.view.window?.rootViewController else { return }
++                            let image = ayuRenderCard(text: topMessage.text, timestamp: topMessage.timestamp)
++                            let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
++                            var presenter = root
++                            while let next = presenter.presentedViewController { presenter = next }
++                            sheet.popoverPresentationController?.sourceView = presenter.view
++                            sheet.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
++                            presenter.present(sheet, animated: true, completion: nil)
++                        }
++                    })))
++                    actions.content = .list(ayuItems)
++                }
+                 let controller = makeContextController(presentationData: self.presentationData, source: source, items: .single(actions), recognizer: recognizer, gesture: gesture, disableScreenshots: isSecret, hideReactionPanelTail: hideReactionPanelTail)
+                 controller.dismissed = { [weak self] in
+--- a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
++++ b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
+@@ -1491,4 +1491,7 @@
+                 
+                 var (canTranslate, _) = canTranslateText(context: context, text: translationText, showTranslate: translationSettings.showTranslate, showTranslateIfTopical: showTranslateIfTopical, ignoredLanguages: translationSettings.ignoredLanguages)
++                if UserDefaults.standard.bool(forKey: "ayu.translate") && !translationText.isEmpty && !isCopyProtected {
++                    canTranslate = true
++                }
+                 if let peerId = chatPresentationInterfaceState.chatLocation.peerId, peerId.namespace == Namespaces.Peer.SecretChat {
+                     canTranslate = false
+--- a/submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift
++++ b/submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift
+@@ -379,5 +379,5 @@
+                 
+                 if case .peer(peerId) = strongSelf.chatLocation, strongSelf.parentController == nil, !isPinnedMessages {
+-                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages, hideCaptions: false, unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
++                    strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
+                     strongSelf.updateItemNodesSearchTextHighlightStates()
+                     strongSelf.searchResultsController = nil
+@@ -472,5 +472,5 @@
+ 
+                     let _ = (ChatInterfaceState.update(engine: strongSelf.context.engine, peerId: peerId, threadId: threadId, { currentState in
+-                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages, hideCaptions: false, unhideNamesOnCaptionChange: false))
++                        return currentState.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || UserDefaults.standard.bool(forKey: "ayu.noName") || UserDefaults.standard.bool(forKey: "ayu.noCaption"), hideCaptions: UserDefaults.standard.bool(forKey: "ayu.noCaption"), unhideNamesOnCaptionChange: false))
+                     })
+                     |> deliverOnMainQueue).startStandalone(completed: {
