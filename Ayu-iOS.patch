@@ -1,0 +1,818 @@
+--- /dev/null
++++ b/submodules/ChatListUI/Sources/AyuPanel.swift
+@@ -0,0 +1,409 @@
++import SwiftUI
++import UIKit
++
++public final class AyuSnowLayerView: UIView {
++    private let snow = CAEmitterLayer()
++    private let fade = CAGradientLayer()
++    public override init(frame: CGRect) {
++        super.init(frame: frame)
++        isUserInteractionEnabled = false
++        accessibilityElementsHidden = true
++        clipsToBounds = true
++        backgroundColor = .clear
++        layer.addSublayer(snow)
++        fade.colors = [UIColor.clear.cgColor, UIColor.white.cgColor, UIColor.white.cgColor, UIColor.clear.cgColor]
++        fade.locations = [0, 0.12, 0.84, 1]
++        layer.mask = fade
++        snow.emitterShape = .line
++        snow.beginTime = CACurrentMediaTime() - 7
++    }
++    required init?(coder: NSCoder) { fatalError() }
++    public override func layoutSubviews() {
++        super.layoutSubviews()
++        CATransaction.begin()
++        CATransaction.setDisableActions(true)
++        snow.frame = bounds
++        fade.frame = bounds
++        snow.emitterPosition = CGPoint(x: bounds.midX, y: -7)
++        snow.emitterSize = CGSize(width: bounds.width + 120, height: 1)
++        CATransaction.commit()
++    }
++    public func refresh() {
++        let p = UserDefaults.standard
++        guard p.bool(forKey: "ayu.snow"), !UIAccessibility.isReduceMotionEnabled else {
++            snow.emitterCells = nil
++            return
++        }
++        let speed = CGFloat(p.object(forKey:"ayu.speed") as? Double ?? 60)
++        let rate = Float(p.object(forKey:"ayu.density") as? Double ?? 8)
++        let size = CGFloat(p.object(forKey:"ayu.flake") as? Double ?? 3)
++        let shade = ayuInk(p.string(forKey:"ayu.ice") ?? "FFFFFF")
++        let img = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in
++            shade.setFill()
++            UIBezierPath(ovalIn: CGRect(x:1,y:1,width:10,height:10)).fill()
++        }
++        var layers: [CAEmitterCell] = []
++        for i in 0...2 {
++            let cell = CAEmitterCell()
++            cell.contents = img.cgImage
++            cell.scale = size * CGFloat(i + 2) / 40
++            cell.scaleRange = cell.scale * 0.22
++            cell.birthRate = rate / 3
++            cell.velocity = speed * (0.65 + CGFloat(i) * 0.25)
++            cell.velocityRange = speed * 0.14
++            cell.emissionLongitude = .pi / 2
++            cell.emissionRange = 0.48
++            cell.xAcceleration = CGFloat(i - 1) * 0.65
++            cell.lifetime = Float(min(52, (max(bounds.height, 240) + 60) / max(10,cell.velocity * 0.78)))
++            cell.color = UIColor.white.withAlphaComponent(0.34 + CGFloat(i) * 0.24).cgColor
++            layers.append(cell)
++        }
++        snow.emitterCells = layers
++    }
++}
++
++private func ayuInk(_ hex: String) -> UIColor {
++    let n = Int(hex, radix: 16) ?? 0xffffff
++    return UIColor(red: CGFloat((n >> 16) & 255)/255, green: CGFloat((n >> 8) & 255)/255, blue: CGFloat(n & 255)/255, alpha: 1)
++}
++
++@available(iOS 15.0, *)
++public func makeAyuPanel() -> UIViewController {
++    let panel = UIHostingController(rootView: AyuStudio())
++    panel.modalPresentationStyle = .pageSheet
++    panel.sheetPresentationController?.prefersGrabberVisible = true
++    return panel
++}
++
++private struct AyuPage: Identifiable {
++    let id: String
++    let title: String
++    let icon: String
++    let help: String
++    let inks: [String]
++    init(_ id: String,_ title:String,_ icon:String,_ help:String,_ inks:[String] = []) {
++        self.id=id; self.title=title; self.icon=icon; self.help=help; self.inks=inks
++    }
++}
++private let ayuPages = [
++    AyuPage("snow","Снег","snowflake","Снежинки летят поверх переписки и пропускают касания. При системном снижении движения снег выключается.",["ice"]),
++    AyuPage("font","Шрифты","textformat","Выбери гарнитуру и размер для сообщений, названий чатов, превью и времени. Код в сообщениях сохраняет свой шрифт."),
++    AyuPage("in","Входящие","arrow.down.left","Палитра чужих сообщений. Можно отдельно настроить текст, ссылки и реакции.",["inFill","inText","inTime","inLink","inAccent","inLine","inReact","inReactText"]),
++    AyuPage("out","Исходящие","arrow.up.right","Цвета твоих сообщений. Галочки меняются независимо от времени.",["outFill","outText","outTime","outLink","outAccent","outLine","outReact","outReactText","checks"]),
++    AyuPage("shape","Форма сообщений","rectangle.roundedtop","Скругли углы, убери хвостики или оставь текст без пузырей. Включи свой стиль для применения."),
++    AyuPage("list","Список чатов","list.bullet","Оформи названия, превью, дату, индикатор онлайна и счётчики непрочитанных.",["row","pin","title","sub","date","author","count","countText","online","divider","draft"]),
++    AyuPage("input","Поле ввода","paperplane","Настрой панель под перепиской, рамку поля, подсказку и кнопку отправки.",["panel","field","border","hint","input","tool","send","plane"]),
++    AyuPage("nav","Верхняя панель","rectangle.topthird.inset.filled","Цвета заголовка, статуса и кнопок навигации. Системное размытие может менять оттенок.",["nav","navTitle","navSub","navButton"]),
++    AyuPage("tabs","Нижняя панель","square.grid.2x2","Раздели обычные и выбранные значки и подписи. Некоторые версии iOS рисуют вкладки системными цветами.",["bar","tab","tabOn","label","labelOn","badge"]),
++    AyuPage("chat","Детали чата","message","Проверь, как меняются время, эмодзи, превью и кнопка пересылки. Скрытие превью не распространяется на уведомления."),
++    AyuPage("filter","Фильтр сообщений","line.3.horizontal.decrease.circle","Совпадения скрываются только в ленте входящих. Фразы разделяй запятыми. Исключения важнее фильтра. Пример использует вымышленное сообщение."),
++    AyuPage("studio","Цвет редактора","paintpalette","Акцент кнопок и фон этого редактора не меняют тему Telegram.",["accent","canvas"])
++]
++private let ayuColors: [String:(String,String)] = [
++"ice":("Снежинки","FFFFFF"),"checks":("Галочки","B0F7EA"),
++"row":("Фон строки","192236"),"pin":("Закреплённые","212D47"),"title":("Название","FFFFFF"),"sub":("Превью","B9C7DC"),"date":("Дата","9DAFCC"),"author":("Автор","BBAFFF"),"count":("Счётчик","6854EA"),"countText":("Цифры","FFFFFF"),"online":("Онлайн","43DDB5"),"divider":("Разделитель","324058"),"draft":("Черновик","FF8497"),
++"panel":("Панель","161F33"),"field":("Фон поля","27314A"),"border":("Рамка","42506C"),"hint":("Подсказка","A8B4CC"),"input":("Вводимый текст","FFFFFF"),"tool":("Инструменты","A8BBE1"),"send":("Кнопка","7357ED"),"plane":("Стрелка","FFFFFF"),
++"nav":("Фон","192236"),"navTitle":("Заголовок","FFFFFF"),"navSub":("Статус","9DB6D6"),"navButton":("Кнопки","A69AFF"),
++"bar":("Фон","192236"),"tab":("Значки","97A6C2"),"tabOn":("Активный значок","AB99FF"),"label":("Подписи","A9B6CE"),"labelOn":("Активная подпись","BDB0FF"),"badge":("Уведомления","FF7189"),
++"accent":("Акцент","A99AFF"),"canvas":("Фон редактора","0D1220")]
++private let ayuBubble: [String:(String,String,String)] = [
++"Fill":("Заливка","293954","6551CC"),"Text":("Текст","F5F8FF","FFFFFF"),"Time":("Время","ADBDD8","D7DCFF"),"Link":("Ссылки","7EDEFF","94F6ED"),"Accent":("Акцент","B0ACFF","DDCCFF"),"Line":("Обводка","3B5070","8979E8"),"React":("Активная реакция","6376E8","453BA0"),"ReactText":("Текст реакции","FFFFFF","FFFFFF")]
++private func ayuMeta(_ key:String) -> (String,String) {
++    if let v = ayuColors[key] { return v }
++    let incoming = key.hasPrefix("in")
++    guard let v = ayuBubble[String(key.dropFirst(incoming ? 2 : 3))] else { return (key,"FFFFFF") }
++    return (v.0,incoming ? v.1 : v.2)
++}
++private let ayuFaces = ["Системный","Округлый","С засечками","Моно","Avenir Next","Georgia","Verdana","Trebuchet"]
++private let ayuRoles = [("body","Сообщения"),("head","Названия чатов"),("snippet","Превью"),("clock","Время в списке")]
++private final class AyuPrefs: ObservableObject {
++    private let defaults = UserDefaults.standard
++    @Published var version = 0
++    func value<T>(_ k:String,_ fallback:T) -> T { defaults.object(forKey:"ayu."+k) as? T ?? fallback }
++    func put(_ k:String,_ v:Any?) { defaults.set(v,forKey:"ayu."+k); version += 1 }
++    func binding<T>(_ k:String,_ fallback:T) -> Binding<T> { Binding(get:{ self.value(k,fallback) },set:{ self.put(k,$0) }) }
++    func color(_ k:String) -> Color { Color(ayuInk(value(k,ayuMeta(k).1))) }
++    func colorBinding(_ k:String) -> Binding<Color> {
++        Binding(get:{ self.color(k) },set:{ col in
++            var r:CGFloat=0,g:CGFloat=0,b:CGFloat=0,a:CGFloat=0
++            if UIColor(col).getRed(&r,green:&g,blue:&b,alpha:&a) {
++                self.put(k,String(format:"%02X%02X%02X",Int(round(r*255)),Int(round(g*255)),Int(round(b*255))))
++            }
++        })
++    }
++    func font(_ role:String,_ size:CGFloat) -> Font {
++        let id = value(role+"Face",0)
++        let pt = size + CGFloat(value(role+"Size",0.0))
++        if id >= 4 && id < ayuFaces.count { return .custom(["AvenirNext-Regular","Georgia","Verdana","TrebuchetMS"][id-4],size:pt) }
++        return .system(size:pt,design:[Font.Design.default,.rounded,.serif,.monospaced][min(3,max(0,id))])
++    }
++    func reset() {
++        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview"].contains(k) { defaults.removeObject(forKey:k) }
++        version += 1
++    }
++}
++@available(iOS 15.0, *)
++private struct AyuSnowSample: UIViewRepresentable {
++    func makeUIView(context: Context) -> AyuSnowLayerView { AyuSnowLayerView(frame:CGRect(x:0,y:0,width:300,height:200)) }
++    func updateUIView(_ view:AyuSnowLayerView,context:Context) { view.refresh() }
++}
++
++@available(iOS 15.0, *)
++private struct AyuSample: View {
++    @ObservedObject var p:AyuPrefs
++    let page:String
++    @Environment(\.accessibilityReduceMotion) var reduce
++    @State private var play = false
++    private func message(_ outgoing:Bool) -> some View {
++        let id = outgoing ? "out" : "in"
++        let own = p.value("style",false)
++        let flat = own && p.value("flat",false)
++        let radius = own ? p.value("radius",16.0) : 16
++        let text = outgoing ? "Уже в пути" : "На каток сегодня?"
++        let terms = p.value("words","").split(separator:",").map { $0.trimmingCharacters(in:.whitespaces) }.filter { !$0.isEmpty }
++        let exceptions = p.value("exclude","").split(separator:",").map { $0.trimmingCharacters(in:.whitespaces) }.filter { !$0.isEmpty }
++        let filtered = page == "filter" && !outgoing && p.value("filter",true) && terms.contains(where:{ text.localizedCaseInsensitiveContains($0) }) && !exceptions.contains(where:{ text.localizedCaseInsensitiveContains($0) })
++        return HStack(spacing:6) {
++            if outgoing { Spacer(minLength:12) }
++            VStack(alignment:.leading,spacing:3) {
++                if page == id {
++                    Text("Алекс").font(.caption.bold()).foregroundColor(p.color(id+"Accent"))
++                }
++                Text(filtered ? "Сообщение скрыто" : text).font(p.font("body",15)).foregroundColor(p.color(id+"Text")).lineLimit(2)
++                HStack(spacing:5) {
++                    if page == id {
++                        Text("Карта").foregroundColor(p.color(id+"Link"))
++                        Text("♥ 2").padding(.horizontal,6).background(p.color(id+"React"),in:Capsule()).foregroundColor(p.color(id+"ReactText"))
++                    }
++                    Text(p.value("seconds",false) ? "18:42:06":"18:42").foregroundColor(p.color(id+"Time"))
++                    if outgoing { Image(systemName:"checkmark").foregroundColor(p.color("checks")) }
++                }.font(.caption2)
++            }.padding(.horizontal,13).padding(.vertical,9)
++                .background(flat ? Color.clear:p.color(id+"Fill"),in:RoundedRectangle(cornerRadius:radius))
++                .overlay(RoundedRectangle(cornerRadius:radius).stroke(flat ? .clear:p.color(id+"Line"),lineWidth:0.7))
++                .overlay(alignment:outgoing ? .bottomTrailing:.bottomLeading) {
++                    if !flat && (!own || p.value("tail",true)) {
++                        Image(systemName:"triangle.fill").font(.caption2).foregroundColor(p.color(id+"Fill")).offset(x:outgoing ? 2 : -2)
++                    }
++                }
++            if !outgoing {
++                if page == "chat" && !p.value("hideShare",false) { Image(systemName:"arrowshape.turn.up.right.fill") }
++                Spacer(minLength:12)
++            }
++        }.offset(y:play ? 0:5).opacity(play ? 1:0.75)
++    }
++    private func row(_ pinned:Bool) -> some View {
++        HStack(spacing:10) {
++            Text(pinned ? "М":"К").bold().frame(width:38,height:38).background((pinned ? Color.indigo:Color.teal),in:Circle())
++                .overlay(alignment:.bottomTrailing) { Circle().fill(p.color("online")).frame(width:10,height:10) }
++            VStack(alignment:.leading,spacing:4) {
++                Text(pinned ? "Мила":"Каток").font(p.font("head",16).weight(.semibold)).foregroundColor(p.color("title"))
++                HStack(spacing:2) {
++                    Text(pinned ? "Черновик ":"Кирилл: ").foregroundColor(p.color(pinned ? "draft":"author"))
++                    Text(p.value("preview",false) ? "••••" : "Привет!").foregroundColor(p.color("sub"))
++                }.font(p.font("snippet",13)).lineLimit(1)
++            }
++            Spacer(minLength:0)
++            VStack {
++                Text("18:42").font(p.font("clock",12)).foregroundColor(p.color("date"))
++                Text("3").font(.caption.bold()).frame(width:20,height:20).foregroundColor(p.color("countText")).background(p.color("count"),in:Circle()).scaleEffect(play ? 1:0.8)
++            }
++        }.padding(10).background(p.color(pinned ? "pin":"row"))
++    }
++    private var controls: some View {
++        HStack {
++            Image(systemName:"paperclip").foregroundColor(p.color("tool"))
++            HStack {
++                Text(play ? "Привет!" : "Сообщение").foregroundColor(p.color(play ? "input":"hint"))
++                Spacer()
++            }.padding(8).background(p.color("field"),in:Capsule()).overlay(Capsule().stroke(p.color("border")))
++            Image(systemName:"arrow.up").foregroundColor(p.color("plane")).frame(width:32,height:32).background(p.color("send"),in:Circle())
++        }.padding(10).background(p.color("panel"))
++    }
++    private var tabs: some View {
++        HStack {
++            ForEach(0..<3,id:\.self) { i in
++                let on = i == (play ? 1:0)
++                VStack(spacing:5) {
++                    Image(systemName:["phone.fill","bubble.left.and.bubble.right.fill","gearshape.fill"][i]).foregroundColor(p.color(on ? "tabOn":"tab"))
++                        .overlay(alignment:.topTrailing) { if i==1 { Circle().fill(p.color("badge")).frame(width:9,height:9).offset(x:4,y:-3) } }
++                    Text(["Звонки","Чаты","Профиль"][i]).foregroundColor(p.color(on ? "labelOn":"label")).font(.caption)
++                }.frame(maxWidth:.infinity)
++            }
++        }.padding(12).background(p.color("bar"))
++    }
++    var body: some View {
++        VStack(spacing:8) {
++            if page == "nav" {
++                HStack {
++                    Image(systemName:"chevron.left").foregroundColor(p.color("navButton"))
++                    Spacer()
++                    VStack {
++                        Text("Алекс").bold().foregroundColor(p.color("navTitle"))
++                        Text(play ? "в сети":"печатает…").font(.caption).foregroundColor(p.color("navSub"))
++                    }
++                    Spacer()
++                    Image(systemName:"phone").foregroundColor(p.color("navButton"))
++                }.padding(12).background(p.color("nav"))
++            }
++            if ["list","tabs","font"].contains(page) {
++                VStack(spacing:1) {
++                    row(true)
++                    if page != "font" { row(false) }
++                }.background(p.color("divider")).cornerRadius(16)
++            } else if page != "out" { message(false) }
++            if !["list","tabs","in","nav","input"].contains(page) { message(true) }
++            if page == "tabs" { tabs }
++            if page == "input" { controls }
++            if page == "chat" { Text("❄️").font(.system(size:p.value("emoji",false) ? 17 : 28*p.value("scale",1.0))) }
++        }.padding(14).frame(maxWidth:.infinity,minHeight:160)
++            .background(LinearGradient(colors:[Color(ayuInk("253452")),Color(ayuInk("12192D"))],startPoint:.topLeading,endPoint:.bottomTrailing))
++            .overlay { if p.value("snow",false) { AyuSnowSample().allowsHitTesting(false) } }
++            .clipShape(RoundedRectangle(cornerRadius:23,style:.continuous))
++            .foregroundColor(.white)
++            .onAppear {
++                if reduce { play = true }
++                else { withAnimation(.easeInOut(duration:1.7).repeatForever(autoreverses:true)) { play = true } }
++            }
++    }
++}
++@available(iOS 15.0, *)
++private struct AyuStudio: View {
++    @Environment(\.dismiss) private var dismiss
++    @StateObject private var p = AyuPrefs()
++    @State private var confirm = false
++    var body: some View {
++        NavigationView {
++            ScrollView {
++                VStack(alignment:.leading,spacing:16) {
++                    HStack {
++                        Text("AYU   /   STUDIO").tracking(2).font(.caption.bold()).foregroundColor(p.color("accent"))
++                        Spacer()
++                        Button("Готово") { dismiss() }.font(.headline)
++                    }
++                    Text("Оформление").font(.largeTitle.bold())
++                    AyuSample(p:p,page:"home")
++                    Text("Изменения сохраняются сразу. Закрой приложение через переключатель приложений и открой снова, чтобы обновить всю тему.").font(.footnote).foregroundColor(.secondary)
++                    ForEach(ayuPages) { page in
++                        NavigationLink(destination:AyuDetail(p:p,page:page)) {
++                            HStack(spacing:12) {
++                                Image(systemName:page.icon).font(.system(size:17,weight:.semibold)).foregroundColor(p.color("accent")).frame(width:39,height:39).background(p.color("accent").opacity(0.14),in:RoundedRectangle(cornerRadius:13))
++                                Text(page.title).font(.headline).foregroundColor(.white)
++                                Spacer()
++                                if !page.inks.isEmpty {
++                                    HStack(spacing:-4) {
++                                        ForEach(Array(page.inks.prefix(3)),id:\.self) { k in
++                                            Circle().fill(p.color(k)).frame(width:15,height:15).overlay(Circle().stroke(.white.opacity(0.3)))
++                                        }
++                                    }
++                                }
++                                Image(systemName:"chevron.right").font(.caption.bold()).foregroundColor(.secondary)
++                            }.padding(12).background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:18))
++                        }
++                    }
++                    Button("Сбросить оформление",role:.destructive) { confirm=true }
++                        .frame(maxWidth:.infinity).padding()
++                        .confirmationDialog("Вернуть исходное оформление?",isPresented:$confirm) {
++                            Button("Сбросить",role:.destructive) { p.reset() }
++                        } message: { Text("Списки фильтров и сообщения сохранятся.") }
++                }.padding(18)
++            }.background(p.color("canvas").overlay(Color.black.opacity(0.55)).ignoresSafeArea()).navigationBarHidden(true)
++        }.navigationViewStyle(.stack).preferredColorScheme(.dark).tint(p.color("accent"))
++    }
++}
++@available(iOS 15.0, *)
++private struct AyuDetail: View {
++    @ObservedObject var p:AyuPrefs
++    let page:AyuPage
++    private func toggle(_ k:String,_ title:String,_ fallback:Bool=false) -> some View {
++        Toggle(title,isOn:p.binding(k,fallback)).toggleStyle(SwitchToggleStyle(tint:p.color("accent")))
++    }
++    private func slider(_ k:String,_ title:String,_ fallback:Double,_ range:ClosedRange<Double>,_ step:Double=1) -> some View {
++        VStack {
++            HStack {
++                Text(title)
++                Spacer()
++                Text(String(format:step < 1 ? "%.2f":"%.0f",p.value(k,fallback))).monospacedDigit().foregroundColor(p.color("accent"))
++            }
++            Slider(value:p.binding(k,fallback),in:range,step:step)
++        }
++    }
++    private func face(_ id:String,_ title:String) -> some View {
++        VStack(spacing:12) {
++            HStack {
++                Text(title).font(.headline)
++                Spacer()
++                Picker(title,selection:p.binding(id+"Face",0)) {
++                    ForEach(ayuFaces.indices,id:\.self) { i in Text(ayuFaces[i]).tag(i) }
++                }.pickerStyle(.menu).labelsHidden()
++            }
++            slider(id+"Size","Кегль относительно темы",0,-3...6)
++            Divider()
++        }
++    }
++    @ViewBuilder private var custom: some View {
++        switch page.id {
++        case "font":
++            ForEach(ayuRoles.indices,id:\.self) { i in face(ayuRoles[i].0,ayuRoles[i].1) }
++        case "snow":
++            toggle("snow","Снег в переписке")
++            slider("density","Снежинок в секунду",8,1...26)
++            slider("speed","Скорость",60,25...150,5)
++            slider("flake","Размер",3,1...7,0.5)
++            if UIAccessibility.isReduceMotionEnabled { Text("В iOS включено уменьшение движения.").font(.footnote) }
++        case "shape":
++            toggle("style","Свой стиль")
++            slider("radius","Скругление",16,2...20)
++            toggle("tail","Хвостики",true)
++            toggle("single","Одинаковые углы")
++            toggle("flat","Без пузырей")
++        case "chat":
++            toggle("seconds","Секунды")
++            toggle("hideShare","Скрыть пересылку рядом с сообщением")
++            toggle("preview","Скрыть превью в списке")
++            toggle("motion","Меньше анимации")
++            toggle("emoji","Обычный размер эмодзи")
++            slider("scale","Масштаб крупных эмодзи",1,0.65...1.3,0.05)
++        case "filter":
++            toggle("filter","Фильтр входящих",true)
++            toggle("zalgo","Скрывать текст Zalgo")
++            TextField("Скрыть фразы",text:p.binding("words","")).textFieldStyle(.roundedBorder)
++            TextField("Исключения",text:p.binding("exclude","")).textFieldStyle(.roundedBorder)
++        default: EmptyView()
++        }
++    }
++    private var keys:[String] {
++        switch page.id {
++        case "font": return ayuRoles.flatMap { [$0.0+"Face",$0.0+"Size"] } + ["serif"]
++        case "snow": return ["snow","density","speed","flake","ice"]
++        case "shape": return ["style","radius","tail","single","flat"]
++        case "chat": return ["seconds","hideShare","preview","motion","emoji","scale"]
++        case "filter": return []
++        default: return page.inks
++        }
++    }
++    var body: some View {
++        VStack(spacing:10) {
++            AyuSample(p:p,page:page.id).padding(.horizontal,16)
++            ScrollView {
++                VStack(alignment:.leading,spacing:18) {
++                    Text(page.help).font(.subheadline).foregroundColor(.secondary)
++                    custom
++                    ForEach(page.inks,id:\.self) { k in
++                        HStack {
++                            ColorPicker(selection:p.colorBinding(k),supportsOpacity:false) {
++                                VStack(alignment:.leading,spacing:4) {
++                                    Text(ayuMeta(k).0)
++                                    Text(p.value(k,"").isEmpty ? "По теме" : "#"+p.value(k,"")).font(.caption.monospaced()).foregroundColor(.secondary)
++                                }
++                            }
++                            Button { p.put(k,nil) } label: { Image(systemName:"arrow.uturn.backward.circle").font(.title3) }.accessibilityLabel("Вернуть цвет темы")
++                        }
++                    }
++                    if !keys.isEmpty { Button("Вернуть настройки раздела") { for k in keys { p.put(k,nil) } } }
++                    Text("Пример условный. Для применения всех изменений перезапусти Ayu.").font(.footnote).foregroundColor(.secondary)
++                }.padding(18).background(Color.white.opacity(0.055),in:RoundedRectangle(cornerRadius:22)).padding(16)
++            }
++        }.background(p.color("canvas").overlay(Color.black.opacity(0.55)).ignoresSafeArea()).navigationTitle(page.title).navigationBarTitleDisplayMode(.inline).tint(p.color("accent"))
++    }
++}
+--- a/submodules/ChatListUI/Sources/ChatListController.swift
++++ b/submodules/ChatListUI/Sources/ChatListController.swift
+@@ -2258,7 +2258,56 @@
+     }
+     
++    private var ayuGesture: UITapGestureRecognizer?
++    private var ayuLauncher: UIButton?
++    private func installAyuButton() {
++        if let existing = self.ayuLauncher, existing.superview === self.view {
++            self.view.bringSubviewToFront(existing)
++            return
++        }
++        let button = UIButton(type: .custom)
++        button.setTitle("✦  Ayu", for: .normal)
++        button.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .bold)
++        button.setTitleColor(.white, for: .normal)
++        button.backgroundColor = UIColor(red: 0.34, green: 0.26, blue: 0.87, alpha: 0.98)
++        button.layer.cornerRadius = 22
++        button.layer.shadowColor = UIColor.black.cgColor
++        button.layer.shadowOffset = CGSize(width: 0, height: 3)
++        button.layer.shadowOpacity = 0.24
++        button.layer.shadowRadius = 7
++        button.accessibilityLabel = "Оформление Ayu"
++        button.addTarget(self, action: #selector(openAyuPanel), for: .touchUpInside)
++        button.translatesAutoresizingMaskIntoConstraints = false
++        self.view.addSubview(button)
++        NSLayoutConstraint.activate([
++            button.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -15),
++            button.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor, constant: -106),
++            button.widthAnchor.constraint(equalToConstant: 84),
++            button.heightAnchor.constraint(equalToConstant: 44)
++        ])
++        self.ayuLauncher = button
++    }
++
++    @objc private func openAyuPanel() {
++        if #available(iOS 15.0, *), let root = self.view.window?.rootViewController {
++            var presenter = root
++            while let next = presenter.presentedViewController { presenter = next }
++            presenter.present(makeAyuPanel(), animated: true, completion: nil)
++        }
++    }
++
+     override public func viewDidAppear(_ animated: Bool) {
+         super.viewDidAppear(animated)
++        if !self.previewing && !self.isSideList {
++            self.installAyuButton()
++        }
+         if case .chatList(.root) = self.location, !self.previewing, !self.isSideList {
++            if #available(iOS 15.0, *), self.ayuGesture?.view == nil {
++                let tap = UITapGestureRecognizer(target: self, action: #selector(openAyuPanel))
++                tap.numberOfTouchesRequired = 2
++                tap.numberOfTapsRequired = 2
++                tap.cancelsTouchesInView = false
++                self.view.addGestureRecognizer(tap)
++                self.ayuGesture = tap
++            }
+             self.isOnScreenForListViews = true
+             if self.inForegroundDisposable == nil {
+--- a/submodules/TelegramPresentationData/Sources/PresentationData.swift
++++ b/submodules/TelegramPresentationData/Sources/PresentationData.swift
+@@ -88,4 +88,16 @@
+     public init(settings: PresentationChatBubbleSettings) {
+         self.init(mainRadius: CGFloat(settings.mainRadius), auxiliaryRadius: CGFloat(settings.auxiliaryRadius), mergeBubbleCorners: settings.mergeBubbleCorners, bubbleMode: settings.bubbleMode, serifMessageText: settings.serifMessageFont)
++        let prefs = UserDefaults.standard
++        if prefs.bool(forKey: "ayu.style") {
++            self.mainRadius = CGFloat(prefs.object(forKey: "ayu.radius") as? Double ?? 16.0)
++            self.auxiliaryRadius = min(self.mainRadius, self.auxiliaryRadius)
++            if prefs.bool(forKey: "ayu.single") {
++                self.auxiliaryRadius = self.mainRadius
++                self.mergeBubbleCorners = false
++            }
++            if prefs.bool(forKey: "ayu.flat") { self.bubbleMode = false }
++            self.hasTails = prefs.object(forKey: "ayu.tail") as? Bool ?? true
++            self.serifMessageText = prefs.bool(forKey: "ayu.serif")
++        }
+     }
+ }
+--- a/submodules/TelegramPresentationData/Sources/ChatPresentationData.swift
++++ b/submodules/TelegramPresentationData/Sources/ChatPresentationData.swift
+@@ -52,18 +52,18 @@
+         self.dateTimeFormat = dateTimeFormat
+         self.nameDisplayOrder = nameDisplayOrder
+-        self.disableAnimations = disableAnimations
++        self.disableAnimations = disableAnimations || UserDefaults.standard.bool(forKey: "ayu.motion")
+         self.chatBubbleCorners = chatBubbleCorners
+-        self.largeEmoji = largeEmoji
++        self.largeEmoji = largeEmoji && !UserDefaults.standard.bool(forKey: "ayu.emoji")
+         self.isPreview = isPreview
+         
+         let baseFontSize = fontSize.baseDisplaySize
+-        self.messageFont = Font.regular(baseFontSize)
+-        self.messageEmojiFont = Font.regular(53.0)
+-        self.messageBoldFont = Font.bold(baseFontSize)
+-        self.messageItalicFont = Font.italic(baseFontSize)
+-        self.messageBoldItalicFont = Font.semiboldItalic(baseFontSize)
++        self.messageFont = ayuTypeface(Font.regular(baseFontSize), role: "body")
++        self.messageEmojiFont = Font.regular(53.0 * CGFloat(UserDefaults.standard.object(forKey: "ayu.scale") as? Double ?? 1.0))
++        self.messageBoldFont = ayuTypeface(Font.bold(baseFontSize), role: "body")
++        self.messageItalicFont = ayuTypeface(Font.italic(baseFontSize), role: "body")
++        self.messageBoldItalicFont = ayuTypeface(Font.semiboldItalic(baseFontSize), role: "body")
+         self.messageFixedFont = Font.monospace(baseFontSize)
+-        self.messageBlockQuoteFont = Font.regular(baseFontSize - 1.0)
+-        self.messageTextFonts = ChatPresentationData.messageTextFonts(serif: chatBubbleCorners.serifMessageText, baseFontSize: baseFontSize)
++        self.messageBlockQuoteFont = ayuTypeface(Font.regular(baseFontSize - 1.0), role: "body")
++        self.messageTextFonts = ChatPresentationData.messageTextFonts(serif: chatBubbleCorners.serifMessageText && UserDefaults.standard.integer(forKey: "ayu.bodyFace") == 0, baseFontSize: baseFontSize + CGFloat(UserDefaults.standard.double(forKey: "ayu.bodySize")))
+ 
+         self.animatedEmojiScale = animatedEmojiScale
+--- a/submodules/ChatListUI/Sources/Node/ChatListItemStrings.swift
++++ b/submodules/ChatListUI/Sources/Node/ChatListItemStrings.swift
+@@ -82,4 +82,7 @@
+     
+     let message = messages.last
++    if message != nil && UserDefaults.standard.bool(forKey: "ayu.preview") {
++        return (chatPeer.chatMainPeer, true, "••••••", [], nil, nil, nil)
++    }
+     
+     if let restrictionReason = message?._asMessage().restrictionReason(platform: "ios", contentSettings: contentSettings) {
+--- a/submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift
++++ b/submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift
+@@ -170,5 +170,27 @@
+     
+     var count = 0
++    let ayuDefaults = UserDefaults.standard
++    let ayuEnabled = ayuDefaults.object(forKey: "ayu.filter") as? Bool ?? true
++    let ayuZalgo = ayuDefaults.bool(forKey: "ayu.zalgo")
++    func ayuTerms(_ key: String) -> [String] {
++        return (ayuDefaults.string(forKey: key) ?? "").split(separator: ",")
++            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
++    }
++    let ayuPhrases = ayuTerms("ayu.words")
++    let ayuExceptions = ayuTerms("ayu.exclude")
+     loop: for entry in view.entries {
++        if ayuEnabled, entry.message.flags.contains(.Incoming), ayuZalgo || !ayuPhrases.isEmpty {
++            let body = entry.message.text
++            if !ayuExceptions.contains(where: { body.localizedCaseInsensitiveContains($0) }) {
++                if ayuPhrases.contains(where: { body.localizedCaseInsensitiveContains($0) }) { continue }
++                if ayuZalgo {
++                    var marks = 0
++                    for scalar in body.unicodeScalars {
++                        marks = scalar.properties.generalCategory == .nonspacingMark ? marks + 1 : 0
++                        if marks >= 6 { continue loop }
++                    }
++                }
++            }
++        }
+         var message = entry.message.withAppliedEphemeralReplacementMessage()
+         var isRead = entry.isRead
+--- a/submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
+@@ -2201,4 +2201,8 @@
+         }
+         
++        if UserDefaults.standard.bool(forKey: "ayu.hideShare") {
++            needsShareButton = false
++        }
++
+         /*if isInlinePage {
+             needsShareButton = false
+--- a/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
+@@ -165,4 +165,9 @@
+     
+     var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)
++    if case .regular = format, timestamp > 0, timestamp != scheduleWhenOnlineTimestamp,
++       UserDefaults.standard.bool(forKey: "ayu.seconds"),
++       let i = dateText.lastIndex(where: { $0.isNumber }) {
++        dateText.insert(contentsOf: String(format: ":%02d", timestamp % 60), at: dateText.index(after: i))
++    }
+     if timestamp == scheduleWhenOnlineTimestamp {
+         dateText = "         "
+--- a/submodules/BuildConfig/Sources/BuildConfig.m
++++ b/submodules/BuildConfig/Sources/BuildConfig.m
+@@ -134,4 +134,12 @@
+         _apiId = APP_CONFIG_API_ID;
+         _apiHash = @(APP_CONFIG_API_HASH);
++        NSDictionary *ayuInfo = [NSBundle mainBundle].infoDictionary;
++        NSNumber *ayuId = ayuInfo[@"AyuApplicationId"];
++        NSString *ayuHash = ayuInfo[@"AyuApplicationHash"];
++        if ([ayuId isKindOfClass:[NSNumber class]] && ayuId.intValue > 1 &&
++            [ayuHash isKindOfClass:[NSString class]] && ayuHash.length == 32) {
++            _apiId = ayuId.intValue;
++            _apiHash = ayuHash;
++        }
+         
+         _dataDict = [[NSMutableDictionary alloc] init];
+--- a/submodules/AuthorizationUI/Sources/AuthorizationSequenceController.swift
++++ b/submodules/AuthorizationUI/Sources/AuthorizationSequenceController.swift
+@@ -279,5 +279,12 @@
+                                         }))
+                                     case let .generic(info):
+-                                        text = strongSelf.presentationData.strings.Login_UnknownError
++                                        let summary = strongSelf.presentationData.strings.Login_UnknownError
++                                        if let (rpcCode, reason) = info {
++                                            let allowed = ["API_ID_INVALID", "API_ID_PUBLISHED_FLOOD", "PHONE_NUMBER_INVALID", "PHONE_NUMBER_BANNED", "PHONE_NUMBER_FLOOD", "SMS_CODE_CREATE_FAILED", "AUTH_RESTART", "AUTH_RESTART_2", "UPDATE_APP_TO_LOGIN", "PHONE_NUMBER_APP_SIGNUP_FORBIDDEN", "PHONE_PASSWORD_FLOOD", "NETWORK_MIGRATE", "INTERNAL", "RPC_CALL_FAIL", "AUTH_KEY_UNREGISTERED", "CONNECTION_NOT_INITED", "APP_VERSION_OUTDATED", "API_HASH_INVALID", "PHONE_NUMBER_OCCUPIED", "SMS_CODE_PAYMENT_REQUIRED", "PHONE_CODE_EXPIRED", "PHONE_CODE_INVALID", "FLOOD_WAIT", "APP_ID_INVALID"]
++                                            let safeReason = allowed.contains(reason) ? reason : "OTHER"
++                                            text = summary + "\n\nAyu 0.3 · RPC \(rpcCode) · \(safeReason)"
++                                        } else {
++                                            text = summary + "\n\nAyu 0.3 · NO_RPC_DETAILS"
++                                        }
+                                         actions.append(TextAlertAction(type: .genericAction, title: strongSelf.presentationData.strings.Common_OK, action: {}))
+                                         actions.append(TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Login_PhoneNumberHelp, action: { [weak controller] in
+--- a/submodules/TelegramUI/Sources/ChatController.swift
++++ b/submodules/TelegramUI/Sources/ChatController.swift
+@@ -7760,6 +7760,19 @@
+     }
+ 
++    private var ayuSnowView: AyuSnowLayerView?
++    private func updateAyuSnow() {
++        self.ayuSnowView?.removeFromSuperview()
++        self.ayuSnowView = nil
++        if UserDefaults.standard.bool(forKey: "ayu.snow") && !UIAccessibility.isReduceMotionEnabled {
++            let overlay = AyuSnowLayerView(frame: self.view.bounds)
++            overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
++            self.view.addSubview(overlay)
++            overlay.refresh()
++            self.ayuSnowView = overlay
++        }
++    }
+     override public func viewDidAppear(_ animated: Bool) {
+         super.viewDidAppear(animated)
++        self.updateAyuSnow()
+         self.forwardSideListAppearance(.didAppear, animated: animated)
+         self.prewarmSideListPanel()
+@@ -8213,4 +8226,6 @@
+     override public func viewDidDisappear(_ animated: Bool) {
+         super.viewDidDisappear(animated)
++        self.ayuSnowView?.removeFromSuperview()
++        self.ayuSnowView = nil
+         self.forwardSideListAppearance(.didDisappear, animated: animated)
+         self.chatDisplayNode.companionIsVisible = false
+--- a/submodules/ChatListUI/Sources/Node/ChatListItem.swift
++++ b/submodules/ChatListUI/Sources/Node/ChatListItem.swift
+@@ -2599,8 +2599,8 @@
+         
+         return { [weak self] item, params, first, last, firstWithHeader, nextIsPinned, nextHasActiveRevealControls in
+-            let titleFont = Font.semibold(floor(item.presentationData.fontSize.itemListBaseFontSize * 16.0 / 17.0))
+-            let textFont = Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 15.0 / 17.0))
+-            let italicTextFont = Font.italic(floor(item.presentationData.fontSize.itemListBaseFontSize * 15.0 / 17.0))
+-            let dateFont = Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 14.0 / 17.0))
++            let titleFont = ayuTypeface(Font.semibold(floor(item.presentationData.fontSize.itemListBaseFontSize * 16.0 / 17.0)), role: "head")
++            let textFont = ayuTypeface(Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 15.0 / 17.0)), role: "snippet")
++            let italicTextFont = ayuTypeface(Font.italic(floor(item.presentationData.fontSize.itemListBaseFontSize * 15.0 / 17.0)), role: "snippet")
++            let dateFont = ayuTypeface(Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 14.0 / 17.0)), role: "clock")
+             let badgeFont = Font.with(size: floor(item.presentationData.fontSize.itemListBaseFontSize * 12.0 / 17.0), design: .regular, weight: .semibold, traits: [.monospacedNumbers])
+             let avatarBadgeFont = Font.with(size: floor(item.presentationData.fontSize.itemListBaseFontSize * 16.0 / 17.0), design: .regular, weight: .regular, traits: [.monospacedNumbers])
+--- a/submodules/TelegramPresentationData/Sources/PresentationTheme.swift
++++ b/submodules/TelegramPresentationData/Sources/PresentationTheme.swift
+@@ -75,11 +75,11 @@
+     
+     public init(backgroundColor: UIColor, separatorColor: UIColor, iconColor: UIColor, selectedIconColor: UIColor, textColor: UIColor, selectedTextColor: UIColor, badgeBackgroundColor: UIColor, badgeStrokeColor: UIColor, badgeTextColor: UIColor) {
+-        self.backgroundColor = backgroundColor
++        self.backgroundColor = ayuTint("bar") ?? backgroundColor
+         self.separatorColor = separatorColor
+-        self.iconColor = iconColor
+-        self.selectedIconColor = selectedIconColor
+-        self.textColor = textColor
+-        self.selectedTextColor = selectedTextColor
+-        self.badgeBackgroundColor = badgeBackgroundColor
++        self.iconColor = ayuTint("tab") ?? iconColor
++        self.selectedIconColor = ayuTint("tabOn") ?? selectedIconColor
++        self.textColor = ayuTint("label") ?? textColor
++        self.selectedTextColor = ayuTint("labelOn") ?? selectedTextColor
++        self.badgeBackgroundColor = ayuTint("badge") ?? badgeBackgroundColor
+         self.badgeStrokeColor = badgeStrokeColor
+         self.badgeTextColor = badgeTextColor
+@@ -135,12 +135,12 @@
+     
+     public init(buttonColor: UIColor, disabledButtonColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, controlColor: UIColor, accentTextColor: UIColor, blurredBackgroundColor: UIColor, opaqueBackgroundColor: UIColor, separatorColor: UIColor, badgeBackgroundColor: UIColor, badgeStrokeColor: UIColor, badgeTextColor: UIColor, segmentedBackgroundColor: UIColor, segmentedForegroundColor: UIColor, segmentedTextColor: UIColor, segmentedDividerColor: UIColor, clearButtonBackgroundColor: UIColor, clearButtonForegroundColor: UIColor) {
+-        self.buttonColor = buttonColor
++        self.buttonColor = ayuTint("navButton") ?? buttonColor
+         self.disabledButtonColor = disabledButtonColor
+-        self.primaryTextColor = primaryTextColor
+-        self.secondaryTextColor = secondaryTextColor
++        self.primaryTextColor = ayuTint("navTitle") ?? primaryTextColor
++        self.secondaryTextColor = ayuTint("navSub") ?? secondaryTextColor
+         self.controlColor = controlColor
+         self.accentTextColor = accentTextColor
+-        self.blurredBackgroundColor = blurredBackgroundColor
+-        self.opaqueBackgroundColor = opaqueBackgroundColor
++        self.blurredBackgroundColor = ayuTint("nav") ?? blurredBackgroundColor
++        self.opaqueBackgroundColor = ayuTint("nav") ?? opaqueBackgroundColor
+         self.separatorColor = separatorColor
+         self.badgeBackgroundColor = badgeBackgroundColor
+@@ -656,18 +656,18 @@
+         storySeenColors: PresentationThemeGradientColors
+     ) {
+-        self.backgroundColor = backgroundColor
+-        self.itemSeparatorColor = itemSeparatorColor
+-        self.itemBackgroundColor = itemBackgroundColor
+-        self.pinnedItemBackgroundColor = pinnedItemBackgroundColor
++        self.backgroundColor = ayuTint("row") ?? backgroundColor
++        self.itemSeparatorColor = ayuTint("divider") ?? itemSeparatorColor
++        self.itemBackgroundColor = ayuTint("row") ?? itemBackgroundColor
++        self.pinnedItemBackgroundColor = ayuTint("pin") ?? pinnedItemBackgroundColor
+         self.itemHighlightedBackgroundColor = itemHighlightedBackgroundColor
+         self.pinnedItemHighlightedBackgroundColor = pinnedItemHighlightedBackgroundColor
+         self.itemSelectedBackgroundColor = itemSelectedBackgroundColor
+-        self.titleColor = titleColor
++        self.titleColor = ayuTint("title") ?? titleColor
+         self.secretTitleColor = secretTitleColor
+-        self.dateTextColor = dateTextColor
+-        self.authorNameColor = authorNameColor
+-        self.messageTextColor = messageTextColor
++        self.dateTextColor = ayuTint("date") ?? dateTextColor
++        self.authorNameColor = ayuTint("author") ?? authorNameColor
++        self.messageTextColor = ayuTint("sub") ?? messageTextColor
+         self.messageHighlightedTextColor = messageHighlightedTextColor
+-        self.messageDraftTextColor = messageDraftTextColor
++        self.messageDraftTextColor = ayuTint("draft") ?? messageDraftTextColor
+         self.checkmarkColor = checkmarkColor
+         self.pendingIndicatorColor = pendingIndicatorColor
+@@ -675,6 +675,6 @@
+         self.failedForegroundColor = failedForegroundColor
+         self.muteIconColor = muteIconColor
+-        self.unreadBadgeActiveBackgroundColor = unreadBadgeActiveBackgroundColor
+-        self.unreadBadgeActiveTextColor = unreadBadgeActiveTextColor
++        self.unreadBadgeActiveBackgroundColor = ayuTint("count") ?? unreadBadgeActiveBackgroundColor
++        self.unreadBadgeActiveTextColor = ayuTint("countText") ?? unreadBadgeActiveTextColor
+         self.unreadBadgeInactiveBackgroundColor = unreadBadgeInactiveBackgroundColor
+         self.unreadBadgeInactiveTextColor = unreadBadgeInactiveTextColor
+@@ -690,5 +690,5 @@
+         self.pinnedArchiveAvatarColor = pinnedArchiveAvatarColor
+         self.unpinnedArchiveAvatarColor = unpinnedArchiveAvatarColor
+-        self.onlineDotColor = onlineDotColor
++        self.onlineDotColor = ayuTint("online") ?? onlineDotColor
+         self.storyUnseenColors = storyUnseenColors
+         self.storyUnseenPrivateColors = storyUnseenPrivateColors
+@@ -1035,10 +1035,10 @@
+     
+     public init(incoming: PresentationThemePartedColors, outgoing: PresentationThemePartedColors, freeform: PresentationThemeBubbleColor, infoPrimaryTextColor: UIColor, infoLinkTextColor: UIColor, outgoingCheckColor: UIColor, mediaDateAndStatusFillColor: UIColor, mediaDateAndStatusTextColor: UIColor, shareButtonFillColor: PresentationThemeVariableColor, shareButtonStrokeColor: PresentationThemeVariableColor, shareButtonForegroundColor: PresentationThemeVariableColor, mediaOverlayControlColors: PresentationThemeFillForeground, selectionControlColors: PresentationThemeFillStrokeForeground, deliveryFailedColors: PresentationThemeFillForeground, mediaHighlightOverlayColor: UIColor, stickerPlaceholderColor: PresentationThemeVariableColor, stickerPlaceholderShimmerColor: PresentationThemeVariableColor) {
+-        self.incoming = incoming
+-        self.outgoing = outgoing
++        self.incoming = ayuMessageColors(incoming, "in")
++        self.outgoing = ayuMessageColors(outgoing, "out")
+         self.freeform = freeform
+         self.infoPrimaryTextColor = infoPrimaryTextColor
+         self.infoLinkTextColor = infoLinkTextColor
+-        self.outgoingCheckColor = outgoingCheckColor
++        self.outgoingCheckColor = ayuTint("checks") ?? outgoingCheckColor
+         self.mediaDateAndStatusFillColor = mediaDateAndStatusFillColor
+         self.mediaDateAndStatusTextColor = mediaDateAndStatusTextColor
+@@ -1184,18 +1184,18 @@
+     
+     public init(panelBackgroundColor: UIColor, panelBackgroundColorNoWallpaper: UIColor, panelSeparatorColor: UIColor, panelControlAccentColor: UIColor, panelControlColor: UIColor, panelControlDisabledColor: UIColor, panelControlDestructiveColor: UIColor, inputBackgroundColor: UIColor, inputStrokeColor: UIColor, inputPlaceholderColor: UIColor, inputTextColor: UIColor, inputControlColor: UIColor, actionControlFillColor: UIColor, actionControlForegroundColor: UIColor, primaryTextColor: UIColor, secondaryTextColor: UIColor, mediaRecordingDotColor: UIColor, mediaRecordingControl: PresentationThemeChatInputPanelMediaRecordingControl) {
+-        self.panelBackgroundColor = panelBackgroundColor
+-        self.panelBackgroundColorNoWallpaper = panelBackgroundColorNoWallpaper
++        self.panelBackgroundColor = ayuTint("panel") ?? panelBackgroundColor
++        self.panelBackgroundColorNoWallpaper = ayuTint("panel") ?? panelBackgroundColorNoWallpaper
+         self.panelSeparatorColor = panelSeparatorColor
+         self.panelControlAccentColor = panelControlAccentColor
+-        self.panelControlColor = panelControlColor
++        self.panelControlColor = ayuTint("tool") ?? panelControlColor
+         self.panelControlDisabledColor = panelControlDisabledColor
+         self.panelControlDestructiveColor = panelControlDestructiveColor
+-        self.inputBackgroundColor = inputBackgroundColor
+-        self.inputStrokeColor = inputStrokeColor
+-        self.inputPlaceholderColor = inputPlaceholderColor
+-        self.inputTextColor = inputTextColor
+-        self.inputControlColor = inputControlColor
+-        self.actionControlFillColor = actionControlFillColor
+-        self.actionControlForegroundColor = actionControlForegroundColor
++        self.inputBackgroundColor = ayuTint("field") ?? inputBackgroundColor
++        self.inputStrokeColor = ayuTint("border") ?? inputStrokeColor
++        self.inputPlaceholderColor = ayuTint("hint") ?? inputPlaceholderColor
++        self.inputTextColor = ayuTint("input") ?? inputTextColor
++        self.inputControlColor = ayuTint("tool") ?? inputControlColor
++        self.actionControlFillColor = ayuTint("send") ?? actionControlFillColor
++        self.actionControlForegroundColor = ayuTint("plane") ?? actionControlForegroundColor
+         self.primaryTextColor = primaryTextColor
+         self.secondaryTextColor = secondaryTextColor
+@@ -1676,2 +1676,34 @@
+     }
+ }
++
++private func ayuTint(_ key: String) -> UIColor? {
++    guard let raw = UserDefaults.standard.string(forKey: "ayu." + key), raw.count == 6, let n = Int(raw, radix: 16) else { return nil }
++    return UIColor(red: CGFloat(n >> 16) / 255.0, green: CGFloat((n >> 8) & 255) / 255.0, blue: CGFloat(n & 255) / 255.0, alpha: 1.0)
++}
++private func ayuMessageColors(_ colors: PresentationThemePartedColors, _ key: String) -> PresentationThemePartedColors {
++    let fill = ayuTint(key + "Fill")
++    func update(_ c: PresentationThemeBubbleColorComponents) -> PresentationThemeBubbleColorComponents {
++        return c.withUpdated(fill: fill.map { [$0] }, stroke: ayuTint(key + "Line"), reactionActiveBackground: ayuTint(key + "React"), reactionActiveForeground: ayuTint(key + "ReactText"))
++    }
++    let b = colors.bubble
++    return colors.withUpdated(bubble: b.withUpdated(withWallpaper: update(b.withWallpaper), withoutWallpaper: update(b.withoutWallpaper)), primaryTextColor: ayuTint(key + "Text"), secondaryTextColor: ayuTint(key + "Time"), linkTextColor: ayuTint(key + "Link"), accentTextColor: ayuTint(key + "Accent"))
++}
++
++public func ayuTypeface(_ base: UIFont, role: String) -> UIFont {
++    let p = UserDefaults.standard
++    let face = p.integer(forKey: "ayu." + role + "Face")
++    let size = max(9, base.pointSize + CGFloat(p.double(forKey: "ayu." + role + "Size")))
++    if face == 0 { return base.withSize(size) }
++    let descriptor: UIFontDescriptor
++    if face >= 4 && face <= 7 {
++        let names = ["AvenirNext-Regular", "Georgia", "Verdana", "TrebuchetMS"]
++        descriptor = UIFont(name: names[face - 4], size: size)?.fontDescriptor ?? base.fontDescriptor
++    } else if #available(iOS 13.0, *) {
++        let design: UIFontDescriptor.SystemDesign = face == 1 ? .rounded : face == 2 ? .serif : .monospaced
++        descriptor = base.fontDescriptor.withDesign(design) ?? base.fontDescriptor
++    } else {
++        descriptor = base.fontDescriptor
++    }
++    let traits = base.fontDescriptor.symbolicTraits.intersection([.traitBold, .traitItalic])
++    return UIFont(descriptor: descriptor.withSymbolicTraits(traits) ?? descriptor, size: size)
++}
