@@ -1,0 +1,40 @@
+name: Preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 14
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Render the studio using fictional conversations
+        run: python3 preview.py
+      - name: Encrypt unsigned test output for the build recipient
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          umask 077
+          openssl rand -hex 32 > "$RUNNER_TEMP/pass"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass file:"$RUNNER_TEMP/pass" -in Ayu-Unsigned.ipa -out app.enc
+          openssl pkeyutl -encrypt -pubin -inkey recipient.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$RUNNER_TEMP/pass" -out session.enc
+          shasum -a 256 Ayu-Unsigned.ipa > checksum.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-encrypted
+          path: |
+            app.enc
+            session.enc
+            checksum.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
