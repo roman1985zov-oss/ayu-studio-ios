@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.mode == 'panel' && 8 || 80 }}
+    timeout-minutes: ${{ inputs.mode == 'panel' && 8 || 210 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
