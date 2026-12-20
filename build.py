@@ -111,7 +111,7 @@ if __name__ == "__main__":
             profile.write_text(part[:begin] + "        return struct(bundle_files = [])\n\n" + part[end:])
             source = source.replace("combined_arguments += self.common_build_args", "combined_arguments += self.common_build_args + ['--features=disable_legacy_signing']")
         make.write_text(source.replace(marker, marker + "\n    bazel_command_line.set_disable_provisioning_profiles()"))
-        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100003","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
+        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100004","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
         product = root/"bazel-bin/Telegram/Telegram.ipa"
         if not product.is_file():
             raise FileNotFoundError(product)

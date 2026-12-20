@@ -37,6 +37,13 @@ final class SampleScene:UIResponder,UIWindowSceneDelegate {
         defaults.set(18.0,forKey:"ayu.density")
         if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "plugins" {
             let p=AyuPrefs()
+            let fixture = #"{"version":1,"id":"tidy","name":"Чистый текст","summary":"Убирает двойные пробелы и переносы.","steps":[{"op":"compact"}]}"#
+            let tool = try! AyuModule.parse(Data(fixture.utf8))
+            precondition(tool.transform("A    B") == "A B")
+            let bad = #"{"version":1,"id":"bad","name":"Bad","summary":"","switches":{"invalid":true}}"#
+            precondition((try? AyuModule.parse(Data(bad.utf8))) == nil)
+            AyuModule.save([tool])
+            precondition(AyuModule.read().first?.id == tool.id)
             for key in ["flash","flashCycle","gifMulti","flatSpoiler","packs"] { p.put(key,true) }
             win.rootViewController=UIHostingController(rootView:NavigationView { AyuPlugins(p:p) }.navigationViewStyle(.stack).preferredColorScheme(.dark))
         } else if let key=ProcessInfo.processInfo.environment["SAMPLE_PAGE"],let page=ayuPages.first(where:{$0.id==key}) {
