@@ -3,6 +3,18 @@ import sys, json, subprocess, hashlib, urllib.request, concurrent.futures, tempf
 REV = "4334a025cfdfcbf10ed5d98d5f07914797e7c19f"
 BASE = Path(__file__).resolve().parent
 PATCH = BASE / "Ayu-iOS.patch"
+patch_text = PATCH.read_text(encoding="utf8")
+assert patch_text.count('button.setTitle("✦  Ayu"') == 2
+assert patch_text.count('button.accessibilityLabel = "Оформление Ayu"') == 2
+for line in patch_text.splitlines():
+    if not line.startswith("+") or line.isascii():
+        continue
+    try:
+        recovered = line.encode("cp1251").decode("utf8")
+    except UnicodeError:
+        continue
+    if recovered != line:
+        raise ValueError("Text encoding error in added source")
 FILES = [line[6:] for line in PATCH.read_text(encoding="utf8").splitlines() if line.startswith("+++ b/")]
 JREV = "9310c218dcab1a28bced9382088135b43ee646e9"
 HASHES = {

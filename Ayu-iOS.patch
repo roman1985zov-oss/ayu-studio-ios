@@ -887,7 +887,7 @@
 +            return
 +        }
 +        let button = UIButton(type: .custom)
-+        button.setTitle("вњ¦  Ayu", for: .normal)
++        button.setTitle("✦  Ayu", for: .normal)
 +        button.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .bold)
 +        button.setTitleColor(.white, for: .normal)
 +        button.backgroundColor = UIColor(red: 0.34, green: 0.26, blue: 0.87, alpha: 0.98)
@@ -896,7 +896,7 @@
 +        button.layer.shadowOffset = CGSize(width: 0, height: 3)
 +        button.layer.shadowOpacity = 0.24
 +        button.layer.shadowRadius = 7
-+        button.accessibilityLabel = "РћС„РѕСЂРјР»РµРЅРёРµ Ayu"
++        button.accessibilityLabel = "Оформление Ayu"
 +        button.addTarget(self, action: #selector(openAyuPanel), for: .touchUpInside)
 +        button.translatesAutoresizingMaskIntoConstraints = false
 +        self.view.addSubview(button)
@@ -1465,7 +1465,7 @@
 +            return
 +        }
 +        let button = UIButton(type: .custom)
-+        button.setTitle("вњ¦  Ayu", for: .normal)
++        button.setTitle("✦  Ayu", for: .normal)
 +        button.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .bold)
 +        button.setTitleColor(.white, for: .normal)
 +        button.backgroundColor = UIColor(red: 0.34, green: 0.26, blue: 0.87, alpha: 0.98)
@@ -1474,7 +1474,7 @@
 +        button.layer.shadowOffset = CGSize(width: 0, height: 3)
 +        button.layer.shadowOpacity = 0.24
 +        button.layer.shadowRadius = 7
-+        button.accessibilityLabel = "РћС„РѕСЂРјР»РµРЅРёРµ Ayu"
++        button.accessibilityLabel = "Оформление Ayu"
 +        button.addTarget(self, action: #selector(openAyuPanel), for: .touchUpInside)
 +        button.translatesAutoresizingMaskIntoConstraints = false
 +        self.view.addSubview(button)

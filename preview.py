@@ -47,7 +47,7 @@ final class SampleScene:UIResponder,UIWindowSceneDelegate {
             win.rootViewController=vc
         } else if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "plugins" {
             let p=AyuPrefs()
-            let fixture = #"{"version":1,"id":"tidy","name":"Р§РёСЃС‚С‹Р№ С‚РµРєСЃС‚","summary":"РЈР±РёСЂР°РµС‚ РґРІРѕР№РЅС‹Рµ РїСЂРѕР±РµР»С‹ Рё РїРµСЂРµРЅРѕСЃС‹.","steps":[{"op":"compact"}]}"#
+            let fixture = #"{"version":1,"id":"tidy","name":"Чистый текст","summary":"Убирает двойные пробелы и переносы.","steps":[{"op":"compact"}]}"#
             let tool = try! AyuModule.parse(Data(fixture.utf8))
             precondition(tool.transform("A    B") == "A B")
             let bad = #"{"version":1,"id":"bad","name":"Bad","summary":"","switches":{"invalid":true}}"#
