@@ -81,7 +81,7 @@ for page in ['home','plugins','snow','font','input','whole','homeAgain']:
     if page in ('snow','whole'):
         time.sleep(1)
         run(*sim,'io',uid,'screenshot','samples/'+page+'2.png')
-assert Path('samples/snow.png').read_bytes()!=Path('samples/'+page+'2.png').read_bytes()
+assert Path('samples/snow.png').read_bytes()!=Path('samples/snow2.png').read_bytes()
 data=Path(output(*sim,"get_app_container",uid,bundle,"data"))
 print("Unavailable fonts:", (data/"Documents/unavailable.txt").read_text())
 assert Path("samples/whole.png").read_bytes()!=Path("samples/whole2.png").read_bytes()
