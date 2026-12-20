@@ -1766,7 +1766,7 @@
 +        var ayuManage: ItemListNavigationButton?
 +        if UserDefaults.standard.bool(forKey: "ayu.packs"), !stickerPacks.isEmpty {
 +            ayuManage = ItemListNavigationButton(content: .text("Паки"), style: .regular, enabled: true, action: {
-+                guard let host = navigationControllerImpl()?.view.window?.rootViewController else { return }
++                guard let host = navigationControllerImpl?()?.view.window?.rootViewController else { return }
 +                var presenter = host
 +                while let next = presenter.presentedViewController { presenter = next }
 +                let rows = stickerPacks.compactMap { entry -> StickerPackCollectionInfo? in
