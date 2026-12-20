@@ -24,7 +24,12 @@ HASHES = {
     "submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift": "81c531c446aa00f7ca8be56468429e4bfffc4ef2262040bed8d97b0a946a6c89",
     "submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift": "330d45baa99284652c25939c67b69e738ba621a23032ccc61fbf2f5b91773996",
     "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift": "b87aedab6e704ca58d68aff021eae49fb10391e781ca7c76effd8a8e9f964b5e",
-    "submodules/TelegramUI/Sources/JerkgramAnalyticsV3Bridge.swift": "1595289c3dd1dcf0909be61bf495621d6a75ec4014711b75b939fa5b4b54ee79"
+    "submodules/TelegramUI/Sources/JerkgramAnalyticsV3Bridge.swift": "1595289c3dd1dcf0909be61bf495621d6a75ec4014711b75b939fa5b4b54ee79",
+    "submodules/InvisibleInkDustNode/Sources/InvisibleInkDustNode.swift": "01d4a14b800d4ffd82b19cea8a696a0679be9c999cf1ea618c55b589abb853b9",
+    "submodules/TelegramUI/Components/EntityKeyboard/Sources/GifPagerContentComponent.swift": "6bcaac9cd0e8d568b2d14f0d572a78b91ba9710b9a6b72f4e1b2ada6db8fc6e2",
+    "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift": "517247a702199e7278bd1c83fd7159dbf23789846e4ccdb50f4b92e8c10908bf",
+    "submodules/LegacyComponents/Sources/TGVideoMessageCaptureController.m": "cd0149ed04e2a675e107e3c70bf5f236395441fc56feac250f7bd15a6ef845e3",
+    "submodules/SettingsUI/Sources/Stickers/InstalledStickerPacksController.swift": "e73eb908a799dba06dcf9690d0429d3c2708bf8b3e028dfe536a0559948436e7"
 }
 
 def run(*args):
@@ -106,7 +111,7 @@ if __name__ == "__main__":
             profile.write_text(part[:begin] + "        return struct(bundle_files = [])\n\n" + part[end:])
             source = source.replace("combined_arguments += self.common_build_args", "combined_arguments += self.common_build_args + ['--features=disable_legacy_signing']")
         make.write_text(source.replace(marker, marker + "\n    bazel_command_line.set_disable_provisioning_profiles()"))
-        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100002","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
+        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100003","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
         product = root/"bazel-bin/Telegram/Telegram.ipa"
         if not product.is_file():
             raise FileNotFoundError(product)

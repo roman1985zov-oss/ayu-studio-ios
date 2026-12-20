@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/submodules/ChatListUI/Sources/AyuPanel.swift
-@@ -0,0 +1,546 @@
+@@ -0,0 +1,635 @@
 +import SwiftUI
 +import UIKit
 +
@@ -106,7 +106,7 @@
 +    AyuPage("studio","Цвет редактора","paintpalette","Акцент кнопок и фон этого редактора не меняют тему Telegram.",["accent","canvas"])
 +]
 +private let ayuColors: [String:(String,String)] = [
-+"card":("Фон карточки","262040"),"cardText":("Текст карточки","FAF8FF"),"ice":("Снежинки","FFFFFF"),"checks":("Галочки","B0F7EA"),
++"card":("Фон карточки","262040"),"cardText":("Текст карточки","FAF8FF"),"flashA":("Первый цвет","FF78AB"),"flashB":("Второй цвет","91B8FF"),"ice":("Снежинки","FFFFFF"),"checks":("Галочки","B0F7EA"),
 +"row":("Фон строки","192236"),"pin":("Закреплённые","212D47"),"title":("Название","FFFFFF"),"sub":("Превью","B9C7DC"),"date":("Дата","9DAFCC"),"author":("Автор","BBAFFF"),"count":("Счётчик","6854EA"),"countText":("Цифры","FFFFFF"),"online":("Онлайн","43DDB5"),"divider":("Разделитель","324058"),"draft":("Черновик","FF8497"),
 +"panel":("Панель","161F33"),"field":("Фон поля","27314A"),"border":("Рамка","42506C"),"hint":("Подсказка","A8B4CC"),"input":("Вводимый текст","FFFFFF"),"tool":("Инструменты","A8BBE1"),"send":("Кнопка","7357ED"),"plane":("Стрелка","FFFFFF"),
 +"nav":("Фон","192236"),"navTitle":("Заголовок","FFFFFF"),"navSub":("Статус","9DB6D6"),"navButton":("Кнопки","A69AFF"),
@@ -156,7 +156,7 @@
 +        version += 1
 +    }
 +    func reset() {
-+        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview","ayu.curtain","ayu.switcher","ayu.dots","ayu.noName","ayu.noCaption","ayu.confirmSticker","ayu.confirmGif","ayu.shot","ayu.translate"].contains(k) { defaults.removeObject(forKey:k) }
++        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix("ayu.") && !["ayu.flatSpoiler","ayu.flatAlpha","ayu.gifMulti","ayu.flash","ayu.flashA","ayu.flashB","ayu.flashCycle","ayu.flashSpeed","ayu.flashStrength","ayu.packs","ayu.words","ayu.exclude","ayu.zalgo","ayu.filter","ayu.preview","ayu.curtain","ayu.switcher","ayu.dots","ayu.noName","ayu.noCaption","ayu.confirmSticker","ayu.confirmGif","ayu.shot","ayu.translate"].contains(k) { defaults.removeObject(forKey:k) }
 +        version += 1
 +    }
 +}
@@ -332,6 +332,15 @@
 +                        }
 +                    }
 +                    Text("Выбор палитры меняет цвета сразу. Закрой приложение через переключатель приложений и открой снова, чтобы обновить всю тему.").font(.footnote).foregroundColor(.secondary)
++                    NavigationLink(destination: AyuPlugins(p:p)) {
++                        HStack(spacing:12) {
++                            Image(systemName:"puzzlepiece.extension.fill").foregroundColor(p.color("accent")).frame(width:39,height:39).background(p.color("accent").opacity(0.18),in:RoundedRectangle(cornerRadius:13))
++                            Text("Плагины").font(.headline).foregroundColor(.white)
++                            Spacer()
++                            Text("4").font(.caption.bold()).padding(8).background(p.color("accent").opacity(0.2),in:Circle())
++                            Image(systemName:"chevron.right").font(.caption.bold()).foregroundColor(.secondary)
++                        }.padding(12).background(p.color("accent").opacity(0.14),in:RoundedRectangle(cornerRadius:18))
++                    }
 +                    ForEach(ayuPages) { page in
 +                        NavigationLink(destination:AyuDetail(p:p,page:page)) {
 +                            HStack(spacing:12) {
@@ -545,6 +554,86 @@
 +            let stamp = DateFormatter.localizedString(from:Date(timeIntervalSince1970:Double(timestamp)),dateStyle:.medium,timeStyle:.short)
 +            (stamp as NSString).draw(at:CGPoint(x:36,y:h+87),withAttributes:[.font:UIFont.systemFont(ofSize:14),.foregroundColor:color.withAlphaComponent(0.7)])
 +        }
++    }
++}
++
++@available(iOS 15.0, *)
++private struct AyuPlugins: View {
++    @ObservedObject var p: AyuPrefs
++    @State private var phase = false
++    @Environment(\.accessibilityReduceMotion) private var reduce
++    private func card<Content: View>(_ k: String, _ name: String, _ icon: String, _ description: String, @ViewBuilder content: () -> Content) -> some View {
++        VStack(alignment:.leading,spacing:13) {
++            Toggle(isOn:p.binding(k,false)) {
++                Label(name, systemImage:icon).font(.headline)
++            }.toggleStyle(SwitchToggleStyle(tint:p.color("accent")))
++            Text(description).font(.subheadline).foregroundColor(.secondary)
++            if p.value(k,false) { content() }
++        }.padding(16).background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:22))
++    }
++    private func range(_ k:String,_ name:String,_ value:Double,_ limits:ClosedRange<Double>,_ step:Double) -> some View {
++        VStack {
++            HStack {
++                Text(name)
++                Spacer()
++                Text(String(format: "%.1f",p.value(k,value))).monospacedDigit()
++            }
++            Slider(value:p.binding(k,value),in:limits,step:step)
++        }
++    }
++    private var lamp: some View {
++        VStack(spacing:14) {
++            let moving = p.value("flashCycle",false) && !reduce
++            let colors = [p.color("flashA"),p.color("flashB")]
++            ZStack {
++                LinearGradient(colors:colors,startPoint:.topLeading,endPoint:.bottomTrailing)
++                LinearGradient(colors:Array(colors.reversed()),startPoint:.topLeading,endPoint:.bottomTrailing).opacity(moving && phase ? 1:0)
++            }.opacity(p.value("flashStrength",0.7)).frame(height:134)
++                .overlay { Circle().fill(Color(ayuInk("151728"))).frame(width:102,height:102).overlay(Image(systemName:"video.fill").font(.title)) }
++                .cornerRadius(20)
++            HStack {
++                ForEach(0..<4,id:\.self) { i in
++                    Button {
++                        p.put("flashA",["FF78AB","FFBD7B","62DCC3","FFFFFF"][i])
++                        p.put("flashB",["91B8FF","FF7B93","967AFF","FFFFFF"][i])
++                    } label: {
++                        Text(["Сирень","Закат","Мята","Белый"][i]).font(.caption.bold()).frame(maxWidth:.infinity).padding(.vertical,10).background(Color.white.opacity(0.1),in:Capsule())
++                    }
++                }
++            }
++            ColorPicker("Первый цвет",selection:p.colorBinding("flashA"),supportsOpacity:false)
++            ColorPicker("Второй цвет",selection:p.colorBinding("flashB"),supportsOpacity:false)
++            range("flashStrength","Яркость слоя",0.7,0.1...1,0.1)
++            Toggle("Плавное переливание",isOn:p.binding("flashCycle",false))
++            if p.value("flashCycle",false) { range("flashSpeed","Переход, сек.",5,2...12,1) }
++        }
++    }
++    var body: some View {
++        ScrollView {
++            VStack(alignment:.leading,spacing:16) {
++                Text("Четыре встроенных модуля для iOS. После изменения настроек заново открой чат или перезапусти приложение.").font(.subheadline).foregroundColor(.secondary)
++                card("flatSpoiler","Flat Spoilers","eye.slash","Мягкая плашка вместо летящих точек на скрытом тексте. Нажми спойлер в переписке, чтобы прочитать его.") {
++                    HStack {
++                        Text("Спойлер")
++                        RoundedRectangle(cornerRadius:6).fill(p.color("accent").opacity(p.value("flatAlpha",0.55))).frame(height:19).blur(radius:1.5)
++                    }
++                    range("flatAlpha","Плотность",0.55,0.2...1,0.1)
++                }
++                card("gifMulti","GIF Multi-Select","checkmark.square","Удерживай GIF в сохранённых и нажми «Выделить». Касайся других GIF или выбери все. Отправка до 10 за раз, удаление из сохранённых с подтверждением.") {
++                    HStack {
++                        ForEach(0..<4,id:\.self) { i in
++                            Image(systemName:i==1 || i==3 ? "checkmark.circle.fill":"play.circle").font(.title2).frame(maxWidth:.infinity,minHeight:48).background(p.color("accent").opacity(i%2==0 ? 0.13:0.5),in:RoundedRectangle(cornerRadius:12))
++                        }
++                    }
++                }
++                card("flash","Circle Flash Color","circle.lefthalf.filled","Цветная подсветка вокруг кружка при записи на фронтальную камеру. Яркость самого экрана не меняется.") { lamp }
++                card("packs","Sticker Pack Manager","square.stack.3d.up","Открой список установленных наборов стикеров или эмодзи и нажми «Паки». Доступны поиск с выделением, выбор всех, инверсия и сортировка.") {
++                    Label("Групповые действия — на панели редактирования наборов.",systemImage:"checkmark.circle").font(.footnote)
++                }
++            }.padding(16)
++        }.background(p.color("canvas").overlay(Color.black.opacity(0.55)).ignoresSafeArea())
++            .navigationTitle("Плагины").navigationBarTitleDisplayMode(.inline).tint(p.color("accent"))
++            .onAppear { if !reduce { withAnimation(.easeInOut(duration:3).repeatForever(autoreverses:true)) { phase=true } } }
 +    }
 +}
 --- a/submodules/ChatListUI/Sources/ChatListController.swift
@@ -764,10 +853,17 @@
 +            }
              guard let strongSelf = self else {
                  return false
-@@ -2883,4 +2889,10 @@
+@@ -2883,4 +2889,17 @@
              }
          }, sendGif: { [weak self] fileReference, sourceView, sourceRect, silentPosting, schedule in
-+            if let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmGif") {
++            let ayuBatch = (sourceView as? GifPagerContentComponent.View)?.ayuSendingGIFs ?? []
++            if !ayuBatch.isEmpty, let current = self, current.presentationInterfaceState.sendPaidMessageStars != nil {
++                let warning = UIAlertController(title: "Платный чат", message: "Отправляй GIF по одной, чтобы подтвердить стоимость каждой.", preferredStyle: .alert)
++                warning.addAction(UIAlertAction(title: "ОК", style: .cancel))
++                current.view.window?.rootViewController?.present(warning, animated: true, completion: nil)
++                return false
++            }
++            if ayuBatch.isEmpty, let current = self, !current.ayuConfirmedMedia, UserDefaults.standard.bool(forKey: "ayu.confirmGif") {
 +                current.ayuAsk("Отправить GIF?") { [weak self] in
 +                    _ = self?.controllerInteraction?.sendGif(fileReference, sourceView, sourceRect, silentPosting, schedule)
 +                }
@@ -775,7 +871,14 @@
 +            }
              if let strongSelf = self {
                  if let _ = strongSelf.presentationInterfaceState.slowmodeState, strongSelf.presentationInterfaceState.subject != .scheduledMessages {
-@@ -7787,6 +7799,39 @@
+@@ -2915,5 +2934,5 @@
+                     }, nil)
+                     
+-                    var messages = [EnqueueMessage.message(text: "", attributes: [], inlineStickers: [:], mediaReference: fileReference.abstract, threadId: strongSelf.chatLocation.threadId, replyToMessageId: strongSelf.presentationInterfaceState.interfaceState.replyMessageSubject?.subjectModel, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])]
++                    var messages = (ayuBatch.isEmpty ? [fileReference] : ayuBatch).map { ayuFile in EnqueueMessage.message(text: "", attributes: [], inlineStickers: [:], mediaReference: ayuFile.abstract, threadId: strongSelf.chatLocation.threadId, replyToMessageId: strongSelf.presentationInterfaceState.interfaceState.replyMessageSubject?.subjectModel, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []) }
+                     if silentPosting {
+                         messages = strongSelf.transformEnqueueMessages(messages, silentPosting: true)
+@@ -7787,6 +7806,39 @@
      }
  
 +    private var ayuCover: AyuCurtain?
@@ -815,7 +918,7 @@
 +        self.ayuCover = cover
          self.forwardSideListAppearance(.didAppear, animated: animated)
          keyboardFrameLog("chat.appear responder=\(getFirstResponderAndAccessoryHeight(self.view).0.map { String(describing: type(of: $0)) } ?? "none")")
-@@ -8242,4 +8287,6 @@
+@@ -8242,4 +8294,6 @@
      override public func viewDidDisappear(_ animated: Bool) {
          super.viewDidDisappear(animated)
 +        self.ayuSnowView?.removeFromSuperview()
@@ -1175,3 +1278,359 @@
 +            }
              JerkgramAnalyticsV3.shared.initialize(enabled: Self.enabled, evidence: self.installationEvidence)
              self.preferenceWillDisableObserver = NotificationCenter.default.addObserver(
+--- a/submodules/InvisibleInkDustNode/Sources/InvisibleInkDustNode.swift
++++ b/submodules/InvisibleInkDustNode/Sources/InvisibleInkDustNode.swift
+@@ -65,5 +65,5 @@
+     public init(textNode: ASDisplayNode?, enableAnimations: Bool) {
+         self.textNode = textNode
+-        self.enableAnimations = enableAnimations
++        self.enableAnimations = enableAnimations && !UserDefaults.standard.bool(forKey: "ayu.flatSpoiler")
+         
+         self.emitterNode = ASDisplayNode()
+@@ -316,4 +316,15 @@
+                     context.setFillColor(color.cgColor)
+                     for rect in combinedRects {
++                        if UserDefaults.standard.bool(forKey: "ayu.flatSpoiler") {
++                            let strength = CGFloat(UserDefaults.standard.object(forKey: "ayu.flatAlpha") as? Double ?? 0.55)
++                            context.saveGState()
++                            let tone = color.withAlphaComponent(strength).cgColor
++                            context.setFillColor(tone)
++                            context.setShadow(offset: .zero, blur: 3, color: tone)
++                            context.addPath(CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil))
++                            context.fillPath()
++                            context.restoreGState()
++                            continue
++                        }
+                         if rect.width > 10.0 {
+                             let rate = Int(rect.width * rect.height * 0.25)
+@@ -396,5 +407,5 @@
+     public init(textNode: ASDisplayNode?, enableAnimations: Bool) {
+         self.textNode = textNode
+-        self.enableAnimations = enableAnimations
++        self.enableAnimations = enableAnimations && !UserDefaults.standard.bool(forKey: "ayu.flatSpoiler")
+         
+         self.emitterNode = ASDisplayNode()
+@@ -694,4 +705,15 @@
+                     context.setFillColor(drawColor.cgColor)
+                     for rect in combinedRects {
++                        if UserDefaults.standard.bool(forKey: "ayu.flatSpoiler") {
++                            let strength = CGFloat(UserDefaults.standard.object(forKey: "ayu.flatAlpha") as? Double ?? 0.55)
++                            context.saveGState()
++                            let tone = drawColor.withAlphaComponent(strength).cgColor
++                            context.setFillColor(tone)
++                            context.setShadow(offset: .zero, blur: 3, color: tone)
++                            context.addPath(CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil))
++                            context.fillPath()
++                            context.restoreGState()
++                            continue
++                        }
+                         if rect.width > 10.0 {
+                             let rate = Int(rect.width * rect.height * 0.25)
+--- a/submodules/TelegramUI/Components/EntityKeyboard/Sources/GifPagerContentComponent.swift
++++ b/submodules/TelegramUI/Components/EntityKeyboard/Sources/GifPagerContentComponent.swift
+@@ -477,4 +477,106 @@
+         private let mirrorSearchHeaderContainer: UIView
+         private var visibleItemPlaceholderViews: [ItemKey: ItemPlaceholderView] = [:]
++        private var ayuGifIDs: [EngineMedia.Id] = []
++        private var ayuGifBar: UIStackView?
++        private var ayuGifRemove: (([FileMediaReference]) -> Void)?
++        public private(set) var ayuSendingGIFs: [FileMediaReference] = []
++        private let ayuSend = UIButton(type: .system)
++        private let ayuAll = UIButton(type: .system)
++        private let ayuDelete = UIButton(type: .system)
++        private let ayuClose = UIButton(type: .system)
++        private var ayuChoosing: Bool { self.ayuGifBar != nil }
++
++        public func ayuBeginGIFSelection(_ file: FileMediaReference, remove: @escaping ([FileMediaReference]) -> Void) {
++            guard let component = self.component, component.subject == .recent, self.window != nil,
++                  component.items.contains(where: { $0.file.media.fileId == file.media.fileId }) else { return }
++            self.ayuEndGIFSelection()
++            self.ayuGifRemove = remove
++            self.ayuGifIDs = [file.media.fileId]
++            let bar = UIStackView(arrangedSubviews: [self.ayuClose, self.ayuAll, self.ayuDelete, self.ayuSend])
++            bar.axis = .horizontal
++            bar.distribution = .fillEqually
++            bar.backgroundColor = UIColor(white: 0.09, alpha: 0.96)
++            bar.layer.cornerRadius = 16
++            bar.translatesAutoresizingMaskIntoConstraints = false
++            self.addSubview(bar)
++            self.ayuGifBar = bar
++            NSLayoutConstraint.activate([
++                bar.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 6),
++                bar.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -6),
++                bar.bottomAnchor.constraint(equalTo: self.safeAreaLayoutGuide.bottomAnchor, constant: -52),
++                bar.heightAnchor.constraint(equalToConstant: 46)
++            ])
++            for button in [self.ayuClose, self.ayuAll, self.ayuDelete, self.ayuSend] {
++                button.setTitleColor(.white, for: .normal)
++                button.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .semibold)
++                button.titleLabel?.adjustsFontSizeToFitWidth = true
++                button.removeTarget(self, action: nil, for: .touchUpInside)
++            }
++            self.ayuClose.setTitle("Закрыть", for: .normal)
++            self.ayuDelete.setTitle("Удалить", for: .normal)
++            self.ayuDelete.setTitleColor(.systemPink, for: .normal)
++            self.ayuClose.addTarget(self, action: #selector(ayuEndGIFSelection), for: .touchUpInside)
++            self.ayuAll.addTarget(self, action: #selector(ayuToggleAll), for: .touchUpInside)
++            self.ayuDelete.addTarget(self, action: #selector(ayuAskRemove), for: .touchUpInside)
++            self.ayuSend.addTarget(self, action: #selector(ayuAskSend), for: .touchUpInside)
++            self.ayuRefreshGIFs()
++        }
++        @objc private func ayuEndGIFSelection() {
++            self.ayuGifBar?.removeFromSuperview()
++            self.ayuGifBar = nil
++            self.ayuGifIDs.removeAll()
++            self.ayuGifRemove = nil
++            self.ayuRefreshGIFs()
++        }
++        @objc private func ayuToggleAll() {
++            guard let component = self.component else { return }
++            let all = component.items.map { $0.file.media.fileId }
++            self.ayuGifIDs = self.ayuGifIDs.count == all.count ? [] : all
++            self.ayuRefreshGIFs()
++        }
++        private func ayuRefreshGIFs() {
++            CATransaction.begin()
++            CATransaction.setDisableActions(true)
++            for (_, tile) in self.visibleItemLayers {
++                guard let item = tile.item else { continue }
++                let selected = self.ayuGifIDs.contains(item.file.media.fileId)
++                tile.borderWidth = selected ? 4 : 0
++                tile.borderColor = selected ? UIColor.systemIndigo.cgColor : nil
++                tile.opacity = self.ayuChoosing && !selected ? 0.55 : 1.0
++            }
++            CATransaction.commit()
++            self.ayuAll.setTitle(self.ayuGifIDs.count == self.component?.items.count ? "Снять" : "Все", for: .normal)
++            self.ayuSend.setTitle("Отпр. · \(self.ayuGifIDs.count)", for: .normal)
++            self.ayuDelete.isEnabled = !self.ayuGifIDs.isEmpty
++            self.ayuSend.isEnabled = !self.ayuGifIDs.isEmpty
++        }
++        @objc private func ayuAskRemove() { self.ayuConfirmGIFs(remove: true) }
++        @objc private func ayuAskSend() { self.ayuConfirmGIFs(remove: false) }
++        private func ayuConfirmGIFs(remove: Bool) {
++            guard let component = self.component, var host = self.window?.rootViewController else { return }
++            let selection = self.ayuGifIDs.compactMap { id in component.items.first(where: { $0.file.media.fileId == id }) }
++            guard let first = selection.first else { return }
++            while let next = host.presentedViewController { host = next }
++            let tooMany = !remove && selection.count > 10
++            let title = tooMany ? "Выбери до 10 GIF за раз" : (remove ? "Убрать из сохранённых: \(selection.count)?" : "Отправить GIF: \(selection.count)?")
++            let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
++            alert.addAction(UIAlertAction(title: tooMany ? "Понятно" : "Отмена", style: .cancel))
++            if !tooMany {
++                alert.addAction(UIAlertAction(title: remove ? "Удалить" : "Отправить", style: remove ? .destructive : .default) { [weak self] _ in
++                    guard let self, self.window != nil, self.ayuChoosing, self.component?.subject == .recent else { return }
++                    let files = selection.map { $0.file }
++                    if remove {
++                        self.ayuGifRemove?(files)
++                    } else {
++                        self.ayuSendingGIFs = files
++                        component.inputInteraction.performItemAction(first, self, CGRect(x: self.bounds.midX, y: self.bounds.midY, width: 1, height: 1))
++                        self.ayuSendingGIFs = []
++                    }
++                    self.ayuEndGIFSelection()
++                })
++            }
++            host.present(alert, animated: true)
++        }
++
+         private var visibleItemLayers: [ItemKey: ItemLayer] = [:]
+         private var ignoreScrolling: Bool = false
+@@ -545,4 +647,5 @@
+                     return false
+                 }
++                if strongSelf.ayuChoosing { return false }
+                 strongSelf.targetLayerForActivationProgress = nil
+                 if let (_, itemLayer) = strongSelf.itemLayer(atPoint: point) {
+@@ -580,4 +683,12 @@
+             if case .ended = recognizer.state {
+                 if let component = self.component, let item = self.item(atPoint: recognizer.location(in: self)), let itemView = self.visibleItemLayers[.media(item.file.media.fileId)] {
++                    if self.ayuChoosing {
++                        if let bar = self.ayuGifBar, bar.frame.contains(recognizer.location(in: self)) { return }
++                        let id = item.file.media.fileId
++                        if let idx = self.ayuGifIDs.firstIndex(of: id) { self.ayuGifIDs.remove(at: idx) }
++                        else { self.ayuGifIDs.append(id) }
++                        self.ayuRefreshGIFs()
++                        return
++                    }
+                     component.inputInteraction.performItemAction(item, self, self.scrollView.convert(itemView.frame, to: self))
+                 }
+@@ -855,4 +966,5 @@
+             }
+             
++            if self.ayuChoosing { self.ayuRefreshGIFs() }
+             transition.setPosition(view: self.searchHeaderContainer, position: self.scrollView.center)
+             var searchContainerBounds = self.scrollView.bounds
+@@ -889,4 +1001,5 @@
+                 contentReset = true
+                 self.currentLoadMoreToken = nil
++                if self.ayuChoosing { self.ayuEndGIFSelection() }
+             }
+             
+--- a/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
++++ b/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
+@@ -1667,5 +1667,7 @@
+                 }
+ 
+-                if let (collection, result) = item.contextResult {
++                if let grid = view as? GifPagerContentComponent.View, !grid.ayuSendingGIFs.isEmpty {
++                    let _ = interaction.sendGif(item.file, view, rect, false, false)
++                } else if let (collection, result) = item.contextResult {
+                     let _ = interaction.sendBotContextResultAsGif(collection, result, view, rect, false, false)
+                 } else {
+@@ -2291,4 +2293,17 @@
+             })))
+ 
++            if isSaved, let grid = sourceView as? GifPagerContentComponent.View, UserDefaults.standard.bool(forKey: "ayu.gifMulti") {
++                items.append(.action(ContextMenuActionItem(text: "Выделить", icon: { theme in
++                    return generateTintedImage(image: UIImage(systemName: "checkmark.circle"), color: theme.actionSheet.primaryTextColor)
++                }, action: { [weak self, weak grid] _, finish in
++                    finish(.dismissWithoutContent)
++                    grid?.ayuBeginGIFSelection(file, remove: { [weak self] files in
++                        guard let self else { return }
++                        for entry in files {
++                            let _ = removeSavedGif(postbox: self.context.account.postbox, mediaId: entry.media.fileId).start()
++                        }
++                    })
++                })))
++            }
+             if isSaved || isGifSaved {
+                 items.append(.action(ContextMenuActionItem(text: presentationData.strings.Conversation_ContextMenuDelete, textColor: .destructive, icon: { theme in
+--- a/submodules/LegacyComponents/Sources/TGVideoMessageCaptureController.m
++++ b/submodules/LegacyComponents/Sources/TGVideoMessageCaptureController.m
+@@ -1,2 +1,3 @@
++#import <QuartzCore/QuartzCore.h>
+ #import <LegacyComponents/TGVideoMessageCaptureController.h>
+ 
+@@ -87,4 +88,7 @@
+     
+     UIView *_wrapperView;
++    UIView *_ayuLight;
++    CAGradientLayer *_ayuGradient;
++    BOOL _ayuRecording;
+     CGFloat _circleBandMinX;
+     CGFloat _circleBandWidth;
+@@ -339,4 +343,11 @@
+     _circleWrapperView.alpha = 0.0f;
+     _circleWrapperView.clipsToBounds = false;
++    _ayuLight = [[UIView alloc] initWithFrame:_wrapperView.bounds];
++    _ayuLight.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
++    _ayuLight.userInteractionEnabled = NO;
++    _ayuLight.hidden = YES;
++    _ayuGradient = [CAGradientLayer layer];
++    [_ayuLight.layer addSublayer:_ayuGradient];
++    [_wrapperView addSubview:_ayuLight];
+     [_wrapperView addSubview:_circleWrapperView];
+         
+@@ -997,4 +1008,34 @@
+ #pragma mark -
+ 
++- (void)ayuUpdateLight
++{
++    NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
++    BOOL active = _ayuRecording && !_forStory &&  [prefs boolForKey:@"ayu.flash"] && _preferredPosition == AVCaptureDevicePositionFront;
++    _ayuLight.hidden = !active;
++    [_ayuGradient removeAllAnimations];
++    if (!active) return;
++    NSString *start = [prefs stringForKey:@"ayu.flashA"] ?: @"FF78AB";
++    NSString *end = [prefs stringForKey:@"ayu.flashB"] ?: @"91B8FF";
++    unsigned a = 0xff78ab, b = 0x91b8ff;
++    [[NSScanner scannerWithString:start] scanHexInt:&a];
++    [[NSScanner scannerWithString:end] scanHexInt:&b];
++    UIColor *c1 = [UIColor colorWithRed:((a >> 16) & 255)/255.0 green:((a >> 8) & 255)/255.0 blue:(a & 255)/255.0 alpha:1.0];
++    UIColor *c2 = [UIColor colorWithRed:((b >> 16) & 255)/255.0 green:((b >> 8) & 255)/255.0 blue:(b & 255)/255.0 alpha:1.0];
++    _ayuGradient.frame = _ayuLight.bounds;
++    _ayuGradient.startPoint = CGPointMake(0,0);
++    _ayuGradient.endPoint = CGPointMake(1,1);
++    _ayuGradient.colors = @[(id)c1.CGColor,(id)c2.CGColor];
++    _ayuLight.alpha = [prefs objectForKey:@"ayu.flashStrength"] ? MAX(0, MIN(1, [prefs doubleForKey:@"ayu.flashStrength"])) : 0.7;
++    if ([prefs boolForKey:@"ayu.flashCycle"] && !UIAccessibilityIsReduceMotionEnabled()) {
++        CABasicAnimation *cycle = [CABasicAnimation animationWithKeyPath:@"colors"];
++        cycle.fromValue = _ayuGradient.colors;
++        cycle.toValue = @[(id)c2.CGColor,(id)c1.CGColor];
++        cycle.duration = [prefs objectForKey:@"ayu.flashSpeed"] ? MAX(2, [prefs doubleForKey:@"ayu.flashSpeed"]) : 5;
++        cycle.autoreverses = YES;
++        cycle.repeatCount = HUGE_VALF;
++        [_ayuGradient addAnimation:cycle forKey:@"ayuCycle"];
++    }
++}
++
+ - (void)changeCameraPosition
+ {
+@@ -1003,4 +1044,5 @@
+     
+     _preferredPosition = (_preferredPosition == AVCaptureDevicePositionFront) ? AVCaptureDevicePositionBack : AVCaptureDevicePositionFront;
++    [self ayuUpdateLight];
+     
+     _gpuAvailable = false;
+@@ -1035,4 +1077,6 @@
+ - (void)startRecording
+ {
++    _ayuRecording = YES;
++    [self ayuUpdateLight];
+     [_buttonHandler ignoreEventsFor:1.0f andDisable:false];
+     [_capturePipeline startRecording:_url preset:TGMediaVideoConversionPresetVideoMessage liveUpload:true];
+@@ -1043,4 +1087,6 @@
+ - (void)stopRecording:(void (^)())completed
+ {
++    _ayuRecording = NO;
++    [self ayuUpdateLight];
+     __weak TGVideoMessageCaptureController *weakSelf = self;
+     [_capturePipeline stopRecording:^(bool success) {
+--- a/submodules/SettingsUI/Sources/Stickers/InstalledStickerPacksController.swift
++++ b/submodules/SettingsUI/Sources/Stickers/InstalledStickerPacksController.swift
+@@ -1112,5 +1112,54 @@
+         }
+         
+-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(title), leftNavigationButton: leftNavigationButton, rightNavigationButton: rightNavigationButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
++        var ayuManage: ItemListNavigationButton?
++        if UserDefaults.standard.bool(forKey: "ayu.packs"), !stickerPacks.isEmpty {
++            ayuManage = ItemListNavigationButton(content: .text("Паки"), style: .regular, enabled: true, action: {
++                guard let host = navigationControllerImpl()?.view.window?.rootViewController else { return }
++                var presenter = host
++                while let next = presenter.presentedViewController { presenter = next }
++                let rows = stickerPacks.compactMap { entry -> StickerPackCollectionInfo? in
++                    return entry.info as? StickerPackCollectionInfo
++                }
++                let sheet = UIAlertController(title: "Наборы · \(rows.count)", message: "Выдели несколько наборов по имени или отсортируй весь список. Порядок синхронизируется с аккаунтом.", preferredStyle: .alert)
++                sheet.addTextField { field in
++                    field.placeholder = "Название или короткое имя"
++                    field.autocorrectionType = .no
++                }
++                func choose(_ ids: Set<EngineItemCollectionId>) {
++                    updateState { $0.withUpdatedEditing(true).withUpdatedPackIdWithRevealedOptions(nil).withUpdatedSelectedPackIds(ids) }
++                }
++                sheet.addAction(UIAlertAction(title: "Выделить совпадения", style: .default) { [weak sheet] _ in
++                    let query = (sheet?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
++                    guard !query.isEmpty else { return }
++                    let hits = rows.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.shortName.localizedCaseInsensitiveContains(query) }
++                    if hits.isEmpty {
++                        let none = UIAlertController(title: "Наборы не найдены", message: nil, preferredStyle: .alert)
++                        none.addAction(UIAlertAction(title: "ОК", style: .cancel))
++                        presenter.present(none, animated: true, completion: nil)
++                    } else { choose(Set(hits.map { $0.id })) }
++                })
++                sheet.addAction(UIAlertAction(title: "Выделить все", style: .default) { _ in choose(Set(rows.map { $0.id })) })
++                if state.editing {
++                    sheet.addAction(UIAlertAction(title: "Инвертировать выбор", style: .default) { _ in
++                        choose(Set(rows.map { $0.id }).subtracting(state.selectedPackIds ?? Set()))
++                    })
++                    sheet.addAction(UIAlertAction(title: "Снять выделение", style: .default) { _ in choose(Set()) })
++                }
++                func reorder(_ sorted: [StickerPackCollectionInfo]) {
++                    let ids = sorted.map { $0.id }
++                    guard ids.count == stickerPacks.count else { return }
++                    let _ = context.engine.stickers.reorderStickerPacks(namespace: namespaceForMode(mode), itemIds: ids).start()
++                }
++                sheet.addAction(UIAlertAction(title: "Сортировать по алфавиту", style: .default) { _ in
++                    reorder(rows.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })
++                })
++                sheet.addAction(UIAlertAction(title: "Сначала большие наборы", style: .default) { _ in
++                    reorder(rows.sorted { $0.count > $1.count })
++                })
++                sheet.addAction(UIAlertAction(title: "Отмена", style: .cancel))
++                presenter.present(sheet, animated: true, completion: nil)
++            })
++        }
++        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(title), leftNavigationButton: leftNavigationButton, rightNavigationButton: rightNavigationButton, secondaryRightNavigationButton: ayuManage, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
+         
+         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: installedStickerPacksControllerEntries(context: context, presentationData: presentationData, state: state, mode: mode, view: view, temporaryPackOrder: temporaryPackOrder, featured: featuredAndArchived.0, archived: featuredAndArchived.1, stickerSettings: stickerSettings, quickReaction: quickReaction, availableReactions: availableReactions, emojiCount: emojiCount), style: .blocks, ensureVisibleItemTag: focusOnItemTag, toolbarItem: toolbarItem, animateChanges: previous != nil && packCount != nil && (previous! != 0 && previous! >= packCount! - 10))

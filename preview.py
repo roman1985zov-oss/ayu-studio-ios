@@ -35,7 +35,11 @@ final class SampleScene:UIResponder,UIWindowSceneDelegate {
         let defaults=UserDefaults.standard
         defaults.set(true,forKey:"ayu.snow")
         defaults.set(18.0,forKey:"ayu.density")
-        if let key=ProcessInfo.processInfo.environment["SAMPLE_PAGE"],let page=ayuPages.first(where:{$0.id==key}) {
+        if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "plugins" {
+            let p=AyuPrefs()
+            for key in ["flash","flashCycle","gifMulti","flatSpoiler","packs"] { p.put(key,true) }
+            win.rootViewController=UIHostingController(rootView:NavigationView { AyuPlugins(p:p) }.navigationViewStyle(.stack).preferredColorScheme(.dark))
+        } else if let key=ProcessInfo.processInfo.environment["SAMPLE_PAGE"],let page=ayuPages.first(where:{$0.id==key}) {
             let p=AyuPrefs()
             p.preset(0)
             win.rootViewController=UIHostingController(rootView:NavigationView { AyuDetail(p:p,page:page) }.navigationViewStyle(.stack).preferredColorScheme(.dark))
@@ -52,7 +56,7 @@ run('codesign','--force','--sign','-',str(app))
 run(*sim,'install',uid,str(app))
 import os
 Path('samples').mkdir(exist_ok=True)
-for page in ['home','snow','in','font','list','input','nav','sendOptions']:
+for page in ['home','plugins','snow']:
     os.environ['SIMCTL_CHILD_SAMPLE_PAGE']=page
     run(*sim,'launch','--terminate-running-process',uid,bundle)
     time.sleep(12 if page=='home' else 5)
