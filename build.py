@@ -29,7 +29,9 @@ HASHES = {
     "submodules/TelegramUI/Components/EntityKeyboard/Sources/GifPagerContentComponent.swift": "6bcaac9cd0e8d568b2d14f0d572a78b91ba9710b9a6b72f4e1b2ada6db8fc6e2",
     "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift": "517247a702199e7278bd1c83fd7159dbf23789846e4ccdb50f4b92e8c10908bf",
     "submodules/LegacyComponents/Sources/TGVideoMessageCaptureController.m": "cd0149ed04e2a675e107e3c70bf5f236395441fc56feac250f7bd15a6ef845e3",
-    "submodules/SettingsUI/Sources/Stickers/InstalledStickerPacksController.swift": "e73eb908a799dba06dcf9690d0429d3c2708bf8b3e028dfe536a0559948436e7"
+    "submodules/SettingsUI/Sources/Stickers/InstalledStickerPacksController.swift": "e73eb908a799dba06dcf9690d0429d3c2708bf8b3e028dfe536a0559948436e7",
+    "submodules/PremiumUI/Sources/JerkgramLocalPremiumScreen.swift": "dcf69550c43eaa9246219907b1c5004180a0c7c41c35a960a2f8bf3c74315fa1",
+    "submodules/TelegramUI/Sources/AppDelegate.swift": "0d54e0dade1fbed1407195ca587f2b192c6e4c88add0b8bf45de064219da3abb"
 }
 
 def run(*args):
@@ -111,7 +113,7 @@ if __name__ == "__main__":
             profile.write_text(part[:begin] + "        return struct(bundle_files = [])\n\n" + part[end:])
             source = source.replace("combined_arguments += self.common_build_args", "combined_arguments += self.common_build_args + ['--features=disable_legacy_signing']")
         make.write_text(source.replace(marker, marker + "\n    bazel_command_line.set_disable_provisioning_profiles()"))
-        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100004","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
+        run("python3","-u","build-system/Make/Make.py","build","--buildNumber=100005","--continueOnError","--configurationPath=sim.json","--xcodeManagedCodesigning","--configuration=debug_arm64" if mode == "device" else "--configuration=debug_sim_arm64")
         product = root/"bazel-bin/Telegram/Telegram.ipa"
         if not product.is_file():
             raise FileNotFoundError(product)

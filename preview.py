@@ -35,9 +35,19 @@ final class SampleScene:UIResponder,UIWindowSceneDelegate {
         let defaults=UserDefaults.standard
         defaults.set(true,forKey:"ayu.snow")
         defaults.set(18.0,forKey:"ayu.density")
-        if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "plugins" {
+        let missing = ayuFontNames.filter { UIFont(name:$0,size:18) == nil }
+        try? missing.joined(separator:", ").write(to: FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("unavailable.txt"),atomically:true,encoding:.utf8)
+        defaults.set(5.0,forKey:"ayu.flake")
+        if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "whole" {
+            let vc=UIViewController()
+            vc.view.backgroundColor=UIColor(red:0.07,green:0.10,blue:0.18,alpha:1)
+            let layer=AyuSnowLayerView(frame:vc.view.bounds)
+            layer.autoresizingMask=[.flexibleWidth,.flexibleHeight]
+            vc.view.addSubview(layer)
+            win.rootViewController=vc
+        } else if ProcessInfo.processInfo.environment["SAMPLE_PAGE"] == "plugins" {
             let p=AyuPrefs()
-            let fixture = #"{"version":1,"id":"tidy","name":"Чистый текст","summary":"Убирает двойные пробелы и переносы.","steps":[{"op":"compact"}]}"#
+            let fixture = #"{"version":1,"id":"tidy","name":"Р§РёСЃС‚С‹Р№ С‚РµРєСЃС‚","summary":"РЈР±РёСЂР°РµС‚ РґРІРѕР№РЅС‹Рµ РїСЂРѕР±РµР»С‹ Рё РїРµСЂРµРЅРѕСЃС‹.","steps":[{"op":"compact"}]}"#
             let tool = try! AyuModule.parse(Data(fixture.utf8))
             precondition(tool.transform("A    B") == "A B")
             let bad = #"{"version":1,"id":"bad","name":"Bad","summary":"","switches":{"invalid":true}}"#
@@ -63,14 +73,17 @@ run('codesign','--force','--sign','-',str(app))
 run(*sim,'install',uid,str(app))
 import os
 Path('samples').mkdir(exist_ok=True)
-for page in ['home','plugins','snow']:
+for page in ['home','plugins','snow','font','input','whole','homeAgain']:
     os.environ['SIMCTL_CHILD_SAMPLE_PAGE']=page
     run(*sim,'launch','--terminate-running-process',uid,bundle)
     time.sleep(12 if page=='home' else 5)
     run(*sim,'io',uid,'screenshot','samples/'+page+'.png')
-    if page=='snow':
+    if page in ('snow','whole'):
         time.sleep(1)
-        run(*sim,'io',uid,'screenshot','samples/snow2.png')
-assert Path('samples/snow.png').read_bytes()!=Path('samples/snow2.png').read_bytes()
+        run(*sim,'io',uid,'screenshot','samples/'+page+'2.png')
+assert Path('samples/snow.png').read_bytes()!=Path('samples/'+page+'2.png').read_bytes()
+data=Path(output(*sim,"get_app_container",uid,bundle,"data"))
+print("Unavailable fonts:", (data/"Documents/unavailable.txt").read_text())
+assert Path("samples/whole.png").read_bytes()!=Path("samples/whole2.png").read_bytes()
 shutil.make_archive('Ayu-Unsigned','zip','samples')
 Path('Ayu-Unsigned.zip').rename('Ayu-Unsigned.ipa')
