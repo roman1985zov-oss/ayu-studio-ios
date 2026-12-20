@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "gif_multiselect",
+  "name": "GIF Multi-Select",
+  "summary": "Добавляет «Выделить» в меню сохранённых GIF. Действия требуют подтверждения.",
+  "switches": {
+    "gifMulti": true
+  }
+}

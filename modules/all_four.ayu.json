@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "all_four",
+  "name": "Все четыре модуля",
+  "summary": "Включает четыре встроенные адаптации. Удаление GIF и сортировка наборов не выполняются при импорте.",
+  "switches": {
+    "flatSpoiler": true,
+    "gifMulti": true,
+    "flash": true,
+    "flashCycle": true,
+    "packs": true
+  },
+  "numbers": {
+    "flatAlpha": 0.55,
+    "flashStrength": 0.7,
+    "flashSpeed": 5
+  },
+  "colors": {
+    "flashA": "FF78AB",
+    "flashB": "91B8FF"
+  }
+}

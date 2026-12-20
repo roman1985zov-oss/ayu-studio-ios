@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sticker_pack_manager",
+  "name": "Sticker Pack Manager",
+  "summary": "Кнопка «Паки» в списке установленных наборов. Выделение и сортировка.",
+  "switches": {
+    "packs": true
+  }
+}

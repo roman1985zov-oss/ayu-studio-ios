@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "circle_flash_color",
+  "name": "Circle Flash Color",
+  "summary": "Два цвета, плавный переход за 5 секунд и мягкая подсветка вокруг кружка.",
+  "switches": {
+    "flash": true,
+    "flashCycle": true
+  },
+  "colors": {
+    "flashA": "FF78AB",
+    "flashB": "91B8FF"
+  },
+  "numbers": {
+    "flashStrength": 0.7,
+    "flashSpeed": 5
+  }
+}

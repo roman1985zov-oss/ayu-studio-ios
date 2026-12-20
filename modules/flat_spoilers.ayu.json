@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "flat_spoilers",
+  "name": "Flat Spoilers",
+  "summary": "Мягкие плашки вместо точек на текстовых спойлерах.",
+  "switches": {
+    "flatSpoiler": true
+  },
+  "numbers": {
+    "flatAlpha": 0.55
+  }
+}
